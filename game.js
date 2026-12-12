@@ -29,7 +29,7 @@ function chapterImage(n){return 'assets/place-'+n+'.webp'}
 function seal(n=unit(),small=false){const c=CHAPTERS[n-1];return '<div aria-hidden="true" class="ink-seal '+(small?'small-seal':'')+'"><div><small>旅 行 記 念</small>'+icon(n===1||n===12?'arc':(['map','leaf','coffee','bag','stamp','book'][(n-2)%6]),32)+'<b>'+E(c[0])+'</b></div></div>'}
 let player=null,playId=0,raf=0,utter=null,activeKey=null;
 function showPlaying(on){document.querySelectorAll('[data-action="play-line"] .play-symbol').forEach(el=>el.innerHTML=icon(on?'pause':'play',13));document.body.classList.toggle('voicing',on)}
-function stopAudio(){activeKey=null;playId++;cancelAnimationFrame(raf);if(player){player.pause();player.onended=null;player.onerror=null;player=null}if(utter){window.speechSynthesis?.cancel();utter=null}showPlaying(false)}
+function stopAudio(){releaseLine();activeKey=null;playId++;cancelAnimationFrame(raf);if(player){player.pause();player.onended=null;player.onerror=null;player=null}if(utter){window.speechSynthesis?.cancel();utter=null}showPlaying(false)}
 function banks(){return [['scene',window.AUDIO_SCENE],['words',window.AUDIO_WORDS],['gloss',window.AUDIO_GLOSS],['extra',window.AUDIO_EXTRA],['errands',window.AUDIO_ERRANDS],['course',window.AUDIO_COURSE],['story',window.AUDIO_STORY],['talk',window.AUDIO_TALK],['travel',window.AUDIO_TRAVEL],['recall',window.AUDIO_RECALL],['oral',window.AUDIO_ORAL],['oralguide',window.AUDIO_ORALGUIDE]]}
 function lookup(key,bankHint){
  const all=banks().filter(([,data])=>data);
@@ -41,6 +41,46 @@ function lookup(key,bankHint){
  if(bankHint!==undefined){for(const [name,bank] of all){const part=bank[bankHint];if(part&&Object.hasOwn(part,key))return [name+'-'+bankHint,...part[key]]}}
  for(const [name,bank] of all){const ids=[String(state.lesson),...Object.keys(bank)];for(const id of ids){if(bank[id]&&Object.hasOwn(bank[id],key))return [name+'-'+id,...bank[id][key]]}}
 }
+// Public edition: fetch just the MP3 frames for one line, keeping some lead-in
+// for the decoder's bit reservoir. The original files also work as a fallback.
+const lineSounds = new Map();
+let pendingSound;
+function releaseLine(){
+  pendingSound?.abort();
+  pendingSound=null;
+  if(player?.src.startsWith('blob:'))URL.revokeObjectURL(player.src);
+}
+async function voiceSlice(bank,start,duration,signal){
+  const key=bank+'@'+start;
+  if(lineSounds.has(key))return lineSounds.get(key);
+  const voice=bank.split('-')[0];
+  const oral=['oral','oralguide'].includes(voice);
+  const narrative=['travel','course','recall'].includes(voice);
+  const tagged=oral||narrative||voice==='story'||voice==='talk';
+  const header=narrative?253:tagged?227:0;
+  const bytesPerSecond=narrative?8000:oral?4000:6000;
+  const from=start+(tagged?1105/22050:0);
+  const frameDuration=576/22050;
+  const first=Math.max(0,Math.floor(from/frameDuration)-20);
+  const left=header+Math.floor(first*frameDuration*bytesPerSecond);
+  const right=header+Math.ceil((from+duration+0.14)*bytesPerSecond);
+  const response=await fetch('audio/'+bank+'.mp3',{headers:{Range:'bytes='+left+'-'+right},signal});
+  if(!response.ok)throw Error('Voice unavailable');
+  const bytes=new Uint8Array(await response.arrayBuffer());
+  let part;
+  if(response.status===200){
+    part={blob:new Blob([bytes],{type:'audio/mpeg'}),start};
+  }else{
+    if(response.status!==206||!response.headers.get('Content-Range')?.startsWith('bytes '+left+'-'))throw Error('Unexpected voice range');
+    const skip=bytes[0]===255&&bytes[1]===243?0:1;
+    if(bytes[skip]!==255||bytes[skip+1]!==243)throw Error('Unexpected MP3 frame');
+    part={blob:new Blob([bytes.subarray(skip)],{type:'audio/mpeg'}),start:from-first*frameDuration};
+  }
+  if(lineSounds.size>=32)lineSounds.delete(lineSounds.keys().next().value);
+  lineSounds.set(key,part);
+  return part;
+}
+
 function playText(key,rate=1,bankHint,onComplete){if(!key)return;stopAudio();activeKey=key;const ticket=playId,clip=lookup(key,bankHint);
  const finish=()=>{if(ticket!==playId)return;stopAudio();onComplete?.();};
  function fallback(){
@@ -50,13 +90,36 @@ function playText(key,rate=1,bankHint,onComplete){if(!key)return;stopAudio();act
   utter=new SpeechSynthesisUtterance(key);utter.lang='ja-JP';utter.voice=voice;utter.rate=rate*.92;utter.onend=finish;utter.onerror=()=>showPlaying(false);showPlaying(true);speechSynthesis.speak(utter)
  }
  if(!clip){fallback();return}
- const [bank,start,duration]=clip;const audio=new Audio('audio/'+bank+'.mp3');player=audio;audio.preload='auto';audio.playbackRate=rate;
- const watch=()=>{if(ticket!==playId)return;if(audio.currentTime>=start+duration){finish();return}raf=requestAnimationFrame(watch)};
- audio.onloadedmetadata=()=>{if(ticket===playId)audio.currentTime=start};audio.currentTime=start;
- audio.onplaying=()=>{if(ticket!==playId)return;showPlaying(true);cancelAnimationFrame(raf);watch()};
- audio.onerror=()=>{if(ticket!==playId)return;showPlaying(false);fallback()};
- audio.onended=finish;
- audio.play().catch(err=>{if(ticket===playId&&err.name!=='AbortError'){showPlaying(false); if(err.name==='NotAllowedError')notify('请点播放按钮收听。');else if(!audio.error)fallback()}});
+ const [bank,originalStart,duration]=clip;
+ const src='audio/'+bank+'.mp3';
+ function playClip(url,start,partial){
+  if(ticket!==playId)return;
+  const audio=new Audio(url);player=audio;audio.preload='auto';audio.playbackRate=rate;
+  const watch=()=>{if(ticket!==playId||audio!==player)return;if(audio.currentTime>=start+duration){finish();return}raf=requestAnimationFrame(watch)};
+  audio.onloadedmetadata=()=>{if(ticket===playId&&player===audio)audio.currentTime=start};audio.currentTime=start;
+  audio.onplaying=()=>{if(ticket!==playId||audio!==player)return;showPlaying(true);cancelAnimationFrame(raf);watch()};
+  audio.onerror=()=>{
+    if(ticket!==playId||player!==audio)return;
+    if(partial){URL.revokeObjectURL(url);playClip(src,originalStart,false);return;}
+    showPlaying(false);fallback();
+  };
+  audio.onended=finish;
+  audio.play().catch(err=>{
+    if(ticket!==playId||player!==audio||err.name==='AbortError')return;
+    showPlaying(false);
+    if(err.name==='NotAllowedError')notify('请点播放按钮收听。');
+    else if(!audio.error)fallback();
+  });
+ }
+ if(location.protocol==='file:'||!window.AbortController||(/AppleWebKit/.test(navigator.userAgent)&&!/Chrome|Chromium/.test(navigator.userAgent))){playClip(src,originalStart,false);return;}
+ const controller=new AbortController();
+ pendingSound=controller;
+ const timer=setTimeout(()=>controller.abort(),8000);
+ voiceSlice(bank,originalStart,duration,controller.signal).then(part=>{
+   if(ticket===playId)playClip(URL.createObjectURL(part.blob),part.start,true);
+ }).catch(()=>{
+   if(ticket===playId)playClip(src,originalStart,false);
+ }).finally(()=>clearTimeout(timer));
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopAudio();if(recordLocation)closeModal()}});
 function autoPlay(text){if(state.auto&&text)playText(text)}
