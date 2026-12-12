@@ -90,3 +90,34 @@ body.immersive{height:100dvh;min-height:350px;overflow:hidden;background:#9b9077
 }
 .rival-pin img{mask-image:radial-gradient(ellipse 74% 75% at 50% 55%,#000 46%,#000e 65%,transparent 86%)}
 .blind-hint{display:flex;align-items:center;gap:12px;min-height:70px;color:#716852;font-size:16px}
+.world-person.at-side:after{right:-5px;left:auto;bottom:calc(50% - 4px);border-width:1px 1px 0 0}
+@media(max-width:1024px){
+ .world-side{right:12px;top:78px}
+ .world-title{max-width:calc(100vw - 116px)}
+ .world-title h1{line-height:1.28}
+ .world-title .world-place{flex-wrap:wrap;gap:2px 4px}
+}
+@media(orientation:portrait){
+ .world-side{top:24dvh;right:10px}
+ .world-title{max-width:60vw;padding:6px 10px}
+ .world-title h1{font-size:clamp(17px,4.9vw,22px);text-wrap:balance}
+ .world-title .world-place{display:block;line-height:1.5}
+ .world-title .world-place svg{vertical-align:-2px;margin-right:3px}
+ .world-title .world-place i{display:inline-block;vertical-align:middle}
+}
+@media(max-height:720px) and (orientation:portrait){
+ .world-kicker{display:none}
+ .world-top{top:56px}
+ .world-title{padding:5px 7px}
+ .world-title h1{font-size:17px}
+ .world-title .world-place{font-size:9px}
+ .world-side{top:19dvh}
+ .world-person{font-size:11px;padding:4px 6px}
+ .world-dock #stage-content{max-height:49dvh}
+}
+@media(orientation:landscape) and (max-height:525px){
+ .world-kicker,.world-place{display:none}
+ .world-title h1{font-size:16px}
+ .world-side{top:60px}
+ .rival-pin img{width:32px}
+}

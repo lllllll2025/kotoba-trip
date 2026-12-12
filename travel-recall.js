@@ -55,8 +55,8 @@ window.TravelRecall=(()=>{
     let row,bank;
     switch(kind){
       case 'd':row=LESSONS[id-1].dialogue[a].slice(1);bank={name:'scene',id,key:row[0]};break;
-      case 'b':{
-        const t=ShortCourses.segment(ShortCourses.number(id,a)).turns[b];
+      case 'b':case 'p':{
+        const brief=ShortCourses.segment(ShortCourses.number(id,a)),t=kind==='p'?brief.prompt:brief.turns[b];
         row=[t.jp,t.kana,t.zh];bank=t.sound.bank;break;
       }
       case 'c':case 'w':{

@@ -62,7 +62,7 @@ function openModal(label,html){if(modal.open)cleanupModal();else stopAudio();doc
 function closeModal(){cleanupModal();if(modal.open)modal.close();refreshWordReviewPin();const tag=document.querySelector('.rival-pin span');if(tag&&window.rivalDueCount){const n=rivalDueCount();tag.textContent='反派复习'+(n?' · '+n:'')}}
 modal.addEventListener('cancel',e=>{e.preventDefault();closeModal()});modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModal()}});
 function resetResponse(){quizResult=null;reveal=false}
-function openPage(p){worldObserver?.disconnect();closeModal();document.body.classList.remove('looking');document.body.classList.remove('travel-street');document.body.classList.toggle('immersive',p==='story'||p==='walk');if(p==='walk'||p==='story'){if(state.travelMap)state.travelMap.open=p==='walk';state.adventure=p;save()}page=p;resetResponse();render();window.scrollTo(0,0)}
+function openPage(p){worldObserver?.disconnect();routeObserver?.disconnect();closeModal();document.body.classList.remove('looking');document.body.classList.remove('travel-street');document.body.classList.toggle('immersive',p==='story'||p==='walk');if(p==='walk'||p==='story'){if(state.travelMap)state.travelMap.open=p==='walk';state.adventure=p;save()}page=p;resetResponse();render();window.scrollTo(0,0)}
 function goLesson(id){
  if(!lessons.some(l=>l.id===id))return;
  LessonCourse.select(ShortCourses.current(state,id));
@@ -96,46 +96,68 @@ function renderStory(){
 function showQuest(){
  const l=lesson();openModal('本课任务','<div class="kicker">'+icon('pin',15)+E(l.place)+'</div><h2>'+E(l.title)+'</h2><p>'+E(l.goal)+'</p><div class="quest-layout">'+timeline()+passport()+'</div>')
 }
-let sceneFocus=.4,sceneTop=.5,worldObserver;
+let sceneFocus=.4,sceneTop=.5,worldObserver,frameScene;
 function installPan(anchorX){
  const world=document.querySelector('#world'),plane=document.querySelector('#world-plane'),img=plane.querySelector('img');
  if(page!=='story')return;
  plane.dataset.panReady='1';sceneFocus=anchorX/100;
- img.onerror=()=>{img.onerror=null;img.src=chapterImage(unit())};sceneTop=.5;
+ img.onerror=()=>{
+   if(!img.isConnected)return;
+   const failed=img.src;
+   if(/^https?:/u.test(failed)&&!failed.includes('retry=')){
+     setTimeout(()=>{if(img.isConnected&&img.src===failed)img.src=failed+'?retry=1';},380);
+     return;
+   }
+   img.onerror=null;img.src=chapterImage(unit());
+ };sceneTop=.5;
  const tag=plane.querySelector('.world-person');
  const anchorY=parseFloat(tag.style.getPropertyValue('--person-y'));
- let needsCenter=true;
+ // Leave a clear strip of the scene for the resident even with a tall
+ // writing panel. Manual camera movement always wins over auto framing.
+ let manual=false;
  const fit=()=>{
   if(!plane.isConnected)return;
   const ratio=img.naturalWidth/img.naturalHeight||1.5;
-  const width=Math.max(world.clientWidth,world.clientHeight*ratio),height=width/ratio;
-  const dx=width-world.clientWidth,dy=height-world.clientHeight;
-  if(needsCenter&&img.naturalWidth&&dx>1){
-   sceneFocus=Math.max(0,Math.min(1,(width*anchorX/100-world.clientWidth*.5)/dx));
-   needsCenter=false;
+  const w=world.clientWidth,h=world.clientHeight,portrait=w<h;
+  if(!w||!h)return;
+  const clear=document.body.classList.contains('looking');
+  const title=document.querySelector('.world-top').getBoundingClientRect();
+  const mast=document.querySelector('.mast').getBoundingClientRect();
+  const dock=document.querySelector('.world-dock').getBoundingClientRect();
+  const nearTop=portrait&&anchorY<19;
+  const ay=anchorY/100,ax=anchorX/100;
+  const target=h*(portrait?.245:.26);
+  const minHeight=clear?h:Math.min(1.65*h,(h-target)/Math.max(.1,1-ay));
+  const width=Math.max(w,h*ratio,minHeight*ratio),height=width/ratio;
+  const dx=width-w,dy=height-h;
+  if(!manual){
+   const aimX=nearTop?(anchorY<10?.70:.65):.5;
+   sceneFocus=dx>1?Math.max(0,Math.min(1,(width*ax-w*aimX)/dx)):.5;
+   sceneTop=dy>1&&!clear?Math.max(0,Math.min(1,(height*ay-target)/dy)):.5;
   }
   const left=-dx*sceneFocus,top=-dy*sceneTop;
   Object.assign(plane.style,{width:width+'px',height:height+'px',left:left+'px',top:top+'px'});
-  const x=left+width*anchorX/100;
-  const title=document.querySelector('.world-title').getBoundingClientRect();
-  const mast=document.querySelector('.mast').getBoundingClientRect();
-  const dock=document.querySelector('.world-dock').getBoundingClientRect();
-  const lower=x>=title.left-30&&x<=title.right+30?Math.max(mast.bottom,title.bottom):mast.bottom;
-  const y=Math.min(dock.top-8,Math.max(lower+tag.offsetHeight+6,top+height*anchorY/100));
-  tag.style.top=(y-top)+'px';
+  const x=left+width*ax;
+  const lowBand=x>=title.left-38&&x<=title.right+38?Math.max(mast.bottom,title.bottom):mast.bottom;
+  const aside=portrait&&(nearTop||lowBand+tag.offsetHeight+4>top+height*ay+8);
+  tag.classList.toggle('at-side',aside);
+  tag.style.left=aside?(Math.max(tag.offsetWidth*.65,x-Math.min(w*.32,130))-left)+'px':'var(--person-x)';
+  const y=aside?Math.max(title.bottom+tag.offsetHeight+10,top+height*ay+36):Math.max(lowBand+tag.offsetHeight+6,top+height*ay);
+  tag.style.top=(Math.min(dock.top-7,y)-top)+'px';
  };
+ frameScene=()=>{manual=false;fit();};
  fit();img.onload=fit;
  worldObserver?.disconnect();
- worldObserver=new ResizeObserver(fit);worldObserver.observe(world);worldObserver.observe(document.querySelector('.world-dock'));
+ worldObserver=new ResizeObserver(fit);worldObserver.observe(world);worldObserver.observe(document.querySelector('.world-dock'));worldObserver.observe(document.querySelector('.world-top'));
  let down=null;
  world.onpointerdown=e=>{if(e.target.closest('button')||!e.isPrimary)return;down=[e.clientX,e.clientY,sceneFocus,sceneTop];world.setPointerCapture(e.pointerId)};
- world.onpointermove=e=>{if(!down)return;const dx=plane.offsetWidth-world.clientWidth,dy=plane.offsetHeight-world.clientHeight;
+ world.onpointermove=e=>{if(!down)return;manual=true;const dx=plane.offsetWidth-world.clientWidth,dy=plane.offsetHeight-world.clientHeight;
  if(dx>1)sceneFocus=Math.max(0,Math.min(1,down[2]-(e.clientX-down[0])/dx));
  if(dy>1)sceneTop=Math.max(0,Math.min(1,down[3]-(e.clientY-down[1])/dy));fit()};
  world.onpointerup=world.onpointercancel=()=>{down=null};
 }
 function toggleLook(){
- document.body.classList.toggle('looking');
+ document.body.classList.toggle('looking');frameScene?.();
  if(document.body.classList.contains('looking')){stopAudio();document.querySelector('.view-tools button')?.focus({preventScroll:true})}
  else document.querySelector('[data-action="look"]')?.focus({preventScroll:true})
 }
@@ -201,6 +223,24 @@ function quizHTML(){
 function changePhase(phase){progress().phase=phase;save();resetResponse();renderStory()}
 function speakTo(target,onDone,play=jp=>playText(jp),onBack){openModal('口语练习','<div id="recorder"></div>');recordLocation=true;mountSpeaking(document.querySelector('#recorder'),{target,play,stopAudio,onDone:method=>{closeModal();onDone(method)},onCancel:()=>{closeModal();onBack?.()}})}
 function completeLesson(method){const l=lesson(),first=!state.done.includes(l.id);progress().method=method;if(first)state.done.push(l.id);changePhase('complete');if(first&&chapterDone(unit()))notify('这一站的故事任务完成了。');window.rivalAfterLesson?.(l.id,first)}
+let routeObserver;
+function prepareCovers(){
+ routeObserver?.disconnect();
+ const pictures=main.querySelectorAll('.route-image img');
+ if(!window.IntersectionObserver){for(const img of pictures)img.src=img.dataset.src;return;}
+ // Skip chapters the traveller scrolls past and release any pending work
+ // when leaving the map. The audio for the chosen lesson comes first.
+ routeObserver=new IntersectionObserver((entries,observer)=>{
+   for(const {target:img,isIntersecting} of entries){
+     clearTimeout(img.coverTimer);
+     if(isIntersecting)img.coverTimer=setTimeout(()=>{
+       if(!img.isConnected||page!=='route')return;
+       observer.unobserve(img);img.src=img.dataset.src;
+     },170);
+   }
+ });
+ pictures.forEach(img=>routeObserver.observe(img));
+}
 function renderRoute(){
  const S=ShortCourses,book=S.upgrade(state),here=S.current(state);
  const list=CHAPTERS.map((c,j)=>{
@@ -210,12 +250,13 @@ function renderRoute(){
      const progress=done?'已完成':r?.started?'继续':'';
      return btn('course-select','<span>'+pad(k)+'</span><b>'+E(s.title)+'</b>'+(progress?'<small>'+progress+'</small>':'')+icon(done?'check':'next',14),'route-row'+(k===here?' here':''),'','data-value="'+k+'"'+(k===here?' aria-current="step"':''));
    }).join('');
-   return '<article class="route-card" id="region-'+(j+1)+'"><div class="route-image" style="background-image:url('+chapterImage(j+1)+')"><span>CH. '+pad(j+1)+'　'+S.completed(state,j+1)+' / 8</span></div><div class="route-copy"><small>'+E(c[0])+' · '+(j<6?'初级上':'初级下')+' · 教材第 '+(j*4+1)+'–'+(j*4+4)+' 课</small><h2>'+E(c[1])+'</h2><div class="route-lessons">'+rows+'</div>'+btn('reading','单元读解','text-button','book','data-value="'+(j+1)+'"')+'</div></article>';
+   return '<article class="route-card" id="region-'+(j+1)+'"><div class="route-image"><img data-src="'+chapterImage(j+1)+'" alt="" loading="lazy" decoding="async" fetchpriority="low"><span>CH. '+pad(j+1)+'　'+S.completed(state,j+1)+' / 8</span></div><div class="route-copy"><small>'+E(c[0])+' · '+(j<6?'初级上':'初级下')+' · 教材第 '+(j*4+1)+'–'+(j*4+4)+' 课</small><h2>'+E(c[1])+'</h2><div class="route-lessons">'+rows+'</div>'+btn('reading','单元读解','text-button','book','data-value="'+(j+1)+'"')+'</div></article>';
  }).join('');
  const resume=book.finished[here]?(Array.from({length:96},(_,i)=>(i+here)%96+1).find(k=>!book.finished[k])||here):here;
  main.innerHTML='<section class="page-title short-atlas"><div class="kicker"><span class="dash"></span> TRAVEL MAP</div><h1>旅程地图</h1><p>已完成 '+S.completed(state)+' / 96 课 · 48 站，每站两节短课。随时换课，进度会各自保留。</p>'+
  '<div class="map-jump">'+btn('course-select','第 '+pad(resume)+' 课 · '+E(SHORT_STORIES[resume].title),'btn primary-btn','play','data-value="'+resume+'"')+
  '<label>跳到章节<select id="map-chapter" aria-label="跳到章节"><option value="">十二章</option>'+CHAPTERS.map((c,j)=>'<option value="'+(j+1)+'">'+pad(j+1)+'　'+E(c[1])+' ['+pad(j*8+1)+'–'+pad(j*8+8)+']</option>').join('')+'</select></label></div></section><div class="route-grid">'+list+'</div>';
+ prepareCovers();
  document.getElementById('map-chapter').onchange=e=>{if(e.target.value)document.getElementById('region-'+e.target.value)?.scrollIntoView({block:'start'});e.target.value='';};
 }
 function openPassport(){

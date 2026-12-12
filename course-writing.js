@@ -12,7 +12,7 @@ window.CourseWriting=(()=>{
   }
   function clearResult(w){delete w.checked;delete w.verdict;delete w.confirmed;delete w.tip;}
   function models(ctx){
-    return '<details class="course-models" '+(ctx.step.checked?'open':'')+'><summary>对照两种说法</summary>'+
+    return '<details class="course-models" '+(ctx.step.checked||ctx.step.said?'open':'')+'><summary>对照两种说法</summary>'+
       ctx.seg.models.map((m,i)=>'<div><p lang="ja">'+E(m.jp)+'</p><small lang="ja">'+E(m.kana)+'</small><p>'+E(m.zh)+'</p>'+snd('write-model','听例句',i)+'</div>').join('')+'</details>';
   }
   function readInput(input,ctx){
@@ -46,12 +46,33 @@ window.CourseWriting=(()=>{
         (w.verdict==='other'?'<p lang="ja">本段练习 '+E(frame)+'</p>':'')+'</div>';
     }
     const allow=w.checked&&['frame','other'].includes(w.verdict);
-    return shell('第 '+pad(ctx.n)+' 课 · 自己造句',prompt,tabs+fields+verdict+models(ctx)+
-      foot(primary('write-check','检查句型'),allow?action('write-record','录下这句话','btn compact','mic'):'',
-        allow?primary('write-save','已核对意思，收入手帖'):''));
+    const ask=s.prompt;
+    const tools='<div class="course-ask-tools">'+snd('write-ask','重听问题')+action('write-slow','0.75×','speed-btn')+
+      action('write-translation',w.translation?'收起提示':'假名和中文','text-button')+
+      action('write-say',w.said?'再说一次':'先开口答','text-button','mic')+'</div>';
+    const help=w.translation?'<p lang="ja" class="course-reading">'+E(ask.kana)+'</p><p class="translation" data-original-zh>'+E(ask.zh)+'</p>':'';
+    const oral=w.said&&!allow?primary('write-spoken','核对过口答，继续测验'):'';
+    const guidance='<p class="course-body">'+E(prompt)+'</p>';
+    const buttons=foot(action('write-check','检查句型',allow||oral?'btn compact':'btn primary-btn'),
+      allow?action('write-record','录下这句话','btn compact','mic'):'',
+      allow?primary('write-save','已核对意思，收入手帖'):oral);
+    return shell('第 '+pad(ctx.n)+' 课 · 自己造句 · '+lesson().speaker,state.blind&&!w.translation?'听一听，试着回答':ask.jp,
+      tools+help+guidance+tabs+fields+verdict+buttons+models(ctx))
+      .replace('<h2>','<h2 class="course-ask" lang="'+(state.blind&&!w.translation?'zh-CN':'ja')+'">');
   }
   function handle(op,value,ctx){
     const w=current(ctx);
+    const cue=ctx.seg.prompt;
+    if(op==='write-ask'||op==='write-slow'){playText(cue.jp,op==='write-slow'?.75:1,cue.sound.bank);return;}
+    if(op==='write-translation'){w.translation=!w.translation;ctx.draw();return;}
+    if(op==='write-say'){
+      speakTo(['','',cue.jp+'　'+ctx.seg.unit.write[0]],()=>{
+        w.said=true;ctx.draw();notify('已练过口答。对照下面的两种说法，也可以继续写。');
+      },null);return;
+    }
+    if(op==='write-spoken'&&w.said){
+      w.confirmed=true;w.spokenOnly=true;w.savedDay=SpacedWords.calendarDay();ctx.forward();return;
+    }
     if(op==='write-mode'&&['frame','free'].includes(value)&&w.mode!==value){
       if(value==='free'&&!w.free&&w.fields.some(v=>v.trim())&&w.fields.every(v=>v.trim()))w.free=sentence(ctx);
       w.mode=value;clearResult(w);ctx.draw();return;

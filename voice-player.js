@@ -18,6 +18,8 @@ const dialogueVoices=(()=>{
   }
   function stop(){
     clearTimeout(watchdog);clearTimeout(prompt);loading=0;
+    const hint=document.querySelector('.toast');
+    if(hint?.textContent==='正在加载这句日语…')hint.hidden=true;
     if(source){source.onended=null;try{source.stop()}catch{}source=null;}
     if(currentUrl){URL.revokeObjectURL(currentUrl);currentUrl=null;}
   }
@@ -31,11 +33,14 @@ const dialogueVoices=(()=>{
     if(bytes[skip]!==255||bytes[skip+1]!==243)throw Error('Invalid MP3 frame');
     return {blob:new Blob([bytes.subarray(skip)],{type:'audio/mpeg'}),start:at};
   }
-  function url(bank){return 'audio/'+bank+'.mp3';}
+  function url(bank){
+    const version=window.VOICE_TAGS?.[bank];
+    return 'audio/'+bank+'.mp3'+(version?'?v='+version:'');
+  }
   async function retrieve(bank,start,duration,signal){
     const {left,right,at}=bytesFor(bank,start,duration),embedded=window.START_VOICES?.[bank+'@'+start];
     if(embedded)return fromBytes(Uint8Array.from(atob(embedded),ch=>ch.charCodeAt(0)),at);
-    const response=await fetch(url(bank),{headers:{Range:'bytes='+left+'-'+right},signal});
+    const response=await fetch(url(bank),{headers:{Range:'bytes='+left+'-'+right},signal,priority:'high'});
     if(!response.ok)throw Error('No recording');
     const bytes=new Uint8Array(await response.arrayBuffer());
     if(response.status===200)return fromBytes(bytes.subarray(left,right+1),at);
@@ -74,10 +79,10 @@ const dialogueVoices=(()=>{
     if(inFlight.has(key))return inFlight.get(key);
     const retrieveLine=(async()=>{
       let raw;
-      for(const ms of [3400,4200]){
+      for(const ms of [3400,6200]){
         const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),ms);
         try{raw=await slice(bank,start,duration,ctrl.signal);break;}
-        catch(e){if(ms===4200)throw e;}
+        catch(e){if(ms===6200)throw e;}
         finally{clearTimeout(timer);}
       }
       const ctx=context();

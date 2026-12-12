@@ -6,6 +6,10 @@ window.LessonCourse=(()=>{
   function select(n,start=false){
     const c=S.choose(state,n);if(!c)return;
     if(start)c.started=true;
+    if(state.auto&&c.stage===0&&!c.chat){
+      const s=S.segment(n),w=s.words[c.steps[0]?.pos||0];
+      if(w){const audio=M.wordAudio(s.id,w);warmVoice(audio.text,audio.bank);}
+    }
     save();openPage('story');
     if(c.started&&state.auto)hear();
   }
@@ -29,12 +33,17 @@ window.LessonCourse=(()=>{
     if(window.StoryJourney?.active()){StoryJourney.hear();return;}
     if(!showing()||!record().started)return;
     const ctx=context(),pos=ctx.step.pos||0;
-    if(ctx.kind==='words')play(M.wordAudio(ctx.id,ctx.seg.words[pos]));
+    if(ctx.kind==='words'){
+      play(M.wordAudio(ctx.id,ctx.seg.words[pos]));
+      const w=ctx.seg.words[pos+1];
+      if(w){const next=M.wordAudio(ctx.id,w);warmVoice(next.text,next.bank);}
+    }
     if(ctx.kind==='talk'&&(pos%2===0||ctx.step.replies?.[pos])){
       play(ctx.seg.turns[pos]?.sound);
       const next=ctx.seg.turns[pos+1]?.sound;
       if(next&&window.warmVoice)warmVoice(next.text,next.bank);
     }
+    if(ctx.kind==='write')play(ctx.seg.prompt.sound);
     if(['gate','exam','review'].includes(ctx.kind))CourseQuiz.hear(ctx);
   }
   function forward(){
@@ -138,7 +147,7 @@ window.LessonCourse=(()=>{
     const c=ctx.course,exam=c.steps[5]?.test,r=exam?CourseQuiz.result(exam):null,written=c.steps[4]?.written||c.lastWriting;
     const next=ctx.n<S.count?ctx.n+1:null;
     return shell('第 '+pad(ctx.n)+' 课 · 已完成 '+S.completed(state)+' / 96',ctx.short.title,
-      (written?'<p class="course-quote" lang="ja">'+E(written)+'</p>':'')+
+      (c.steps[4]?.spokenOnly?'<p class="course-body">已经开口回应了'+E(lesson().speaker)+'。录音不会保存。</p>':written?'<p class="course-quote" lang="ja">'+E(written)+'</p>':'')+
       '<p class="course-note">'+(r?'课末小测答对 '+r.right+' / '+r.total+' 题。':'已保留旧版通关记录。')+E(reviewSummary())+'</p>'+
       foot(next?primary('next-lesson','下一课 · '+SHORT_STORIES[next].title):btn('passport','打开旅行护照','btn primary-btn','ticket'),
         action('chat','再聊八句','btn compact','phones'),action('pack','再学三个词','btn compact','book'),action('my-writing','我的造句','text-button','pen'),
@@ -177,6 +186,7 @@ window.LessonCourse=(()=>{
     const id=state.lesson,seg=M.segment(id,+side),i=Number(n);
     if(kind==='line')play(seg.turns[i]?.sound);
     if(kind==='short')play(S.segment(S.number(id,+side)).turns[i]?.sound);
+    if(kind==='prompt')play(S.segment(S.number(id,+side)).prompt.sound);
     if(kind==='model')play(seg.models[i]?.sound);
     if(kind==='word'&&seg.words[i])play(M.wordAudio(id,seg.words[i]));
     if(kind==='old'&&seg.unit.back){const b=seg.unit.back,w=VOCAB[b[0]].find(v=>v[0]===b[4]);play(M.wordAudio(b[0],w));}
@@ -192,7 +202,8 @@ window.LessonCourse=(()=>{
     if(kind==='talk')html+=foot(action('chat','加练原来的八句对话','btn compact','phones'));
     if(kind==='words')html=seg.words.map((w,i)=>'<article><h3 lang="ja">'+E(w[0])+' <small>'+E(w[1])+'</small></h3><p>'+E(w[2])+'</p>'+snd('sound','听发音',side+'|word|'+i)+'</article>').join('');
     if(kind==='grammar')html=seg.points.map((pi,i)=>{const p=lesson().points[pi],t=seg.turns[seg.unit.focus[1]];return '<article><h3>'+E(p[0])+'</h3><p>'+E(p[1])+'</p><p lang="ja">'+E(i?p[2]:t.jp)+'</p><p>'+E(i?p[3]:t.zh)+'</p>'+snd('sound','听例句',side+(i?'|grammar|'+pi:'|short|'+seg.line))+'</article>';}).join('')+recapOld({id:state.lesson,side,seg:seg.long});
-    if(kind==='write')html='<article><h3>'+E(seg.unit.write[0])+'</h3><p lang="ja">'+E(s.written)+'</p></article>'+seg.models.map((m,i)=>'<article><p lang="ja">'+E(m.jp)+'</p><p>'+E(m.zh)+'</p>'+snd('sound','听参考句',side+'|model|'+i)+'</article>').join('');
+    if(kind==='write')html='<article><small>'+E(lesson().speaker)+'</small><h3 lang="ja">'+E(seg.prompt.jp)+'</h3><p lang="ja">'+E(seg.prompt.kana)+'</p><p>'+E(seg.prompt.zh)+'</p>'+snd('sound','听问题',side+'|prompt|0')+
+      '<p>'+E(seg.unit.write[0])+'</p>'+(s.written?'<p lang="ja">'+E(s.written)+'</p>':s.spokenOnly?'<small>已练过口答，录音不保存。</small>':'')+'</article>'+seg.models.map((m,i)=>'<article><p lang="ja">'+E(m.jp)+'</p><p>'+E(m.zh)+'</p>'+snd('sound','听参考句',side+'|model|'+i)+'</article>').join('');
     if(['gate','exam','review'].includes(kind)&&s.test){
       const t=s.test,r=CourseQuiz.result(t);
       html='<p>'+E(kind==='review'?'首次回想':'本次得分 '+r.percent+' 分')+' · '+r.right+' / '+r.total+'</p>'+
@@ -317,6 +328,8 @@ window.LessonCourse=(()=>{
       const i=ctx.step.pos||0,turn=i%2===1&&!ctx.step.replies?.[i]?i-1:i;
       play(ctx.seg.turns[turn].sound);return true;
     }
+    if(ctx.kind==='write'){play(ctx.seg.prompt.sound);return true;}
+    if(ctx.kind==='grammar'){handle('grammar-audio');return true;}
     if(ctx.kind==='words'||ctx.kind==='gate'){
       notify(ctx.kind==='words'?'先带上这组三个词，通行测过关后就能展开对话。':'通行测达到 80 分，就能和'+lesson().speaker+'展开这段对话。');
       return true;

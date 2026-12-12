@@ -66,3 +66,7 @@
 #branch-link{display:contents}
 .travel-toolbar .short-pin{color:#7d3e27;border:1px solid #c09070}
 @media(max-width:560px){.map-jump{gap:10px}.route-row{min-height:44px}.route-card{scroll-margin-top:116px}.course-plan li{min-height:42px}}
+.course-ask-tools{display:flex;align-items:center;flex-wrap:wrap;column-gap:12px;row-gap:5px}
+.course-ask-tools .audio-btn,.course-ask-tools .text-button,.course-ask-tools .speed-btn{min-height:32px;margin:0;padding:3px 5px;font-size:13px}
+.course-card h2.course-ask{font-size:clamp(19px,1.85vw,26px);text-wrap:pretty}
+@media(max-width:500px){.course-ask-tools{column-gap:5px}.course-ask-tools .audio-btn,.course-ask-tools .text-button,.course-ask-tools .speed-btn{padding:2px 3px;font-size:12px}}

@@ -67,7 +67,8 @@ window.ShortCourses=(()=>{
     const {id,side}=locate(n),s=SHORT_STORIES[n],long=M.segment(id,side);
     const turns=s.turns.map((t,i)=>({...t,sound:{text:t.jp,bank:{name:'short',id,key:'short-'+n+'-'+i}}}));
     const unit={...long.unit,back:null,focus:[long.points[0],s.line,s.focus]};
-    return {...long,...s,n,turns,unit,long};
+    const prompt={...s.prompt,sound:{text:s.prompt.jp,bank:{name:'short',id,key:'short-'+n+'-ask'}}};
+    return {...long,...s,n,turns,prompt,unit,long};
   }
   // Split every textbook list in two. Put the words actually used in
   // each short exchange first, then balance the remaining words in book order.

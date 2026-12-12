@@ -9,7 +9,7 @@
   function mountSpeaking(el, { target, play, stopAudio, onDone, onCancel }) {
     unmountSpeaking();
     const [sentence, kana, translation] = target;
-    const ownSentence=typeof play!=='function';
+    const ownSentence=typeof play!=='function',answering=ownSentence&&!sentence;
     const panel = document.createElement('section');
     panel.className = 'spk';
     panel.setAttribute('aria-label', '跟读练习');
@@ -44,6 +44,7 @@
     refs.kana.textContent = kana;
     refs.translation.textContent = translation;
 
+    if(answering)buttons.manual.textContent='不用麦克风，直接说';
     const canRecord = Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
     let phase = 'idle';
     let disposed = false;
@@ -72,9 +73,9 @@
       buttons.replay.textContent = isPlaying ? '停止回听' : '回听我的录音';
       refs.timer.hidden = !active;
       const messages = {
-        idle: canRecord ? (ownSentence?'把自己写的句子说出来，再回听录音。':'听一句，再用自己的声音说一遍。录音只保留到本次练习结束。') : (ownSentence?'可以直接读出自己写的句子，再核对想表达的意思。':'当前环境无法录音。可以听示范后开口跟读，自己检查这句话。'),
+        idle: answering?'听过问题后，用自己的话回答。可以录下再听，也可以不用麦克风。':canRecord ? (ownSentence?'把自己写的句子说出来，再回听录音。':'听一句，再用自己的声音说一遍。录音只保留到本次练习结束。') : (ownSentence?'可以直接读出自己写的句子，再核对想表达的意思。':'当前环境无法录音。可以听示范后开口跟读，自己检查这句话。'),
         requesting: '请在浏览器中允许使用麦克风，或选择不用麦克风跟读。',
-        recording: '正在录音，请用日语说出上面的句子。',
+        recording: answering?'正在录音，请用日语回答。':'正在录音，请用日语说出上面的句子。',
         finishing: '正在准备回放…',
         review: hasListened ? '对照示范，留意长音、促音和句尾的语气。满意后即可完成。' : '回听自己的声音，比较每一拍的长短和句尾的语气。',
         manual: ownSentence?'移开视线，试着把自己的意思说出来。':'听示范，再移开视线，开口对角色说出这句话。',
