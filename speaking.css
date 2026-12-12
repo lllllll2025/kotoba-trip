@@ -1,0 +1,51 @@
+.spk {
+  --spk-ink: #302e28;
+  --spk-muted: #645f54;
+  --spk-rule: #ded8cb;
+  --spk-accent: #ac4732;
+  display: grid;
+  gap: 1.05rem;
+  width: 100%;
+  min-width: 0;
+  color: var(--spk-ink);
+  background: #fffdf8;
+  font: inherit;
+  text-align: left;
+}
+.spk [hidden] { display: none !important; }
+.spk .spk-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.spk h3 { margin: 0; font-size: 1.3rem; letter-spacing: .04em; }
+.spk button { cursor: pointer; font: inherit; line-height: 1.35; letter-spacing: normal; }
+.spk button:focus-visible { outline: 2px solid var(--spk-accent); outline-offset: 3px; }
+.spk .spk-close {
+  display: grid; place-items: center; border: 1px solid var(--spk-rule); border-radius: 50%;
+  width: 2.3rem; height: 2.3rem; padding: 0; color: var(--spk-muted); background: transparent; font-size: 1.45rem;
+}
+.spk .spk-quote {
+  padding: 1rem 1.1rem; border: 1px solid var(--spk-rule); border-left: 3px solid var(--spk-accent);
+  border-radius: .4rem; background: #fbf7ef;
+}
+.spk p { margin: 0; overflow-wrap: anywhere; }
+.spk .spk-jp {
+  color: var(--spk-ink); font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+  font-size: clamp(1.2rem, 3vw, 1.55rem); font-weight: 650; line-height: 1.7;
+}
+.spk .spk-kana { margin-top: .2rem; color: var(--spk-muted); font-size: .91rem; line-height: 1.6; }
+.spk .spk-translation { margin-top: .45rem; line-height: 1.55; }
+.spk .spk-example {
+  margin-top: .5rem; border: 0; background: transparent; color: var(--spk-accent);
+  padding: .35rem 0; font-size: .92rem; font-weight: 650;
+}
+.spk button:disabled { opacity: .5; cursor: default; }
+.spk .spk-status { color: var(--spk-muted); font-size: .94rem; line-height: 1.65; }
+.spk small { display: block; color: var(--spk-muted); font-size: .83rem; line-height: 1.55; }
+.spk .spk-time { color: var(--spk-accent); font-variant-numeric: tabular-nums; }
+.spk .spk-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+.spk .spk-actions button { min-height: 2.65rem; padding: .55rem .95rem; border-radius: .5rem; font-size: .94rem; }
+.spk .spk-primary { border: 1px solid var(--spk-accent); background: var(--spk-accent); color: #fff; font-weight: 650; }
+.spk .spk-secondary { border: 1px solid var(--spk-rule); background: #fffdf8; color: var(--spk-ink); }
+@media (hover: hover) {
+  .spk .spk-primary:hover { background: #893824; }
+  .spk .spk-secondary:hover, .spk .spk-close:hover { border-color: #93897c; }
+  .spk .spk-example:hover:not(:disabled) { text-decoration: underline; }
+}

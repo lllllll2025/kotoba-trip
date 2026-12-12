@@ -1,0 +1,32 @@
+const GLYPHS={
+compass:'<circle cx="12" cy="12" r="9"/><path d="m16 8-2.6 5.4L8 16l2.6-5.4Z"/>',
+map:'<path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2ZM9 3v15m6-12v15"/>',
+book:'<path d="M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1Zm9 1v15"/>',
+bag:'<rect x="4" y="7" width="16" height="14" rx="3"/><path d="M8 7V5q0-2 2-2h4q2 0 2 2v2M4 12q8 5 16 0m-8 0v4"/>',
+pin:'<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.4"/>',
+volume:'<path d="m3 9 4 0 5-4v14l-5-4H3Zm12-1q4 4 0 8m3-11q7 7 0 14"/>',
+mute:'<path d="m3 9 4 0 5-4v14l-5-4H3Zm13 0 5 6m0-6-5 6"/>',
+play:'<path d="m8 4 12 8-12 8Z" fill="currentColor" stroke="none"/>',
+pause:'<path d="M8 5v14m8-14v14" stroke-width="4"/>',
+next:'<path d="m9 5 7 7-7 7"/>',back:'<path d="m15 5-7 7 7 7"/>',
+x:'<path d="m6 6 12 12M18 6 6 18"/>',check:'<path d="m4 12 5 5L20 6"/>',
+translate:'<path d="M2 5h12m-6-3 1 3m2 0c0 5-3 8-8 11m2-9q2 5 6 7m1 6 4-11h1l4 11m-7.5-3h6"/>',
+bookmark:'<path d="M6 3h12v18l-6-4-6 4z"/>',
+ticket:'<path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4Z"/><path d="M15 6v2m0 3v2m0 3v2"/>',
+mic:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-4 0h8"/>',
+phones:'<path d="M3 15v-3a9 9 0 0 1 18 0v3"/><rect x="3" y="12" width="4" height="8" rx="2"/><rect x="17" y="12" width="4" height="8" rx="2"/>',
+flag:'<path d="M5 21V3m0 1q4-3 8 0t7 0v10q-4 3-8 0t-7 0"/>',
+stamp:'<path d="M4 19h16v3H4zm2-3h12l-4-5a5 5 0 1 0-4 0Z"/>',
+sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M19 5l-2 2"/>',
+leaf:'<path d="M20 3Q5 3 4 13q0 7 7 6 8-2 9-16ZM4 21 15 9"/>',
+help:'<circle cx="12" cy="12" r="9"/><path d="M9 9c0-4 7-4 6 0 0 2-3 2-3 5m0 2v1"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
+pen:'<path d="m4 16-1 5 5-1L20 8l-4-4Zm9-9 4 4"/>',
+list:'<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r=".8"/><circle cx="4" cy="12" r=".8"/><circle cx="4" cy="18" r=".8"/>',
+coffee:'<path d="M3 9h13v7a5 5 0 0 1-5 4H8a5 5 0 0 1-5-4Zm13 1h2a3 3 0 1 1 0 6h-2M2 22h17M6 2q3 2 1 4m4-5q3 2 1 5"/>',
+search:'<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>',
+repeat:'<path d="M20 9a8 8 0 1 0 0 7m0-13v6h-6"/>',film:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16m10-16v16M3 9h4m-4 6h4m10-6h4m-4 6h4"/>',
+arc:'<path d="M3 19h18M5 16h14m-9-3h4m-6 3V7m8 9V7M5 7q7 2 14 0M3 4q9 3 18 0"/>'
+};
+function icon(name,size=18){return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(GLYPHS[name]||'')+'</svg>';}
+function fillIcons(){document.querySelectorAll('i[data-icon]').forEach(el=>{el.outerHTML=icon(el.dataset.icon)});}

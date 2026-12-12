@@ -1,0 +1,69 @@
+.travel-street #main {padding:0}
+.travel-backdrop,.travel-land {position:fixed;inset:0;background-size:cover;background-position:center;overflow:hidden}
+.travel-land {overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.travel-land::-webkit-scrollbar {display:none}
+.travel-field {position:relative;min-width:max(100%,650px);width:100%;height:100%;background-size:cover;background-position:center 57%;isolation:isolate;outline-offset:-3px}
+.travel-field:after,.travel-backdrop.closeup:after {content:"";position:absolute;inset:0;background:linear-gradient(0deg,#33251a66,transparent 37%);pointer-events:none;z-index:-1}
+.travel-street .topbar {z-index:5}
+.travel-legend {pointer-events:none;position:fixed;top:clamp(76px,11vh,115px);left:clamp(12px,4vw,70px);padding:.5rem 1rem .6rem;background:#fff9ebf0;color:#403528;border-left:3px solid #a85136;border-radius:2px 8px 8px 2px;box-shadow:0 2px 10px #35211521}
+.travel-legend h1 {font:700 clamp(1.25rem,2.5vw,2.2rem)/1.28 var(--serif);margin:.12rem 0 0}
+.travel-legend>span,.travel-meta {display:flex;align-items:center;gap:.35rem;color:#795139;font:650 .86rem/1.3 var(--sans)}
+.travel-avatar,.travel-person {position:absolute;bottom:clamp(170px,27vh,270px);user-select:none;-webkit-user-drag:none}
+.travel-avatar {pointer-events:none;z-index:2;left:var(--x);height:clamp(80px,17vh,178px);width:auto;transform:translateX(-50%);transition:left var(--duration,0ms) linear;filter:drop-shadow(1px 3px 3px #3624144d)}
+.travel-avatar.faces-left {transform:translateX(-50%) scaleX(-1)}
+.travel-avatar.walking {animation:travel-step .22s ease-in-out infinite alternate}
+@keyframes travel-step {to{margin-bottom:.35rem}}
+.travel-person {left:var(--pos);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;background:none;border:0;cursor:pointer;color:#392719;padding:0;z-index:1}
+.travel-person img {height:clamp(82px,17vh,180px);max-width:110px;object-fit:contain;filter:drop-shadow(1px 2px 3px #5538214d)}
+.travel-name {display:flex;flex-direction:column;align-items:center;max-width:180px;background:#fffbefed;border:1px solid #967652;border-radius:.6rem;padding:.27rem .75rem;box-shadow:0 2px 8px #3e291533}
+.travel-name b {font:700 clamp(.95rem,1.4vw,1.25rem)/1.25 var(--serif)}
+.travel-name small,.travel-tag {font:500 .8rem/1.45 var(--sans)}
+.travel-tag {position:absolute;top:100%;border-radius:20px;padding:0 .55rem;background:#463825e8;color:#fff9ea}
+.travel-person:hover .travel-name,.travel-person:focus-visible .travel-name {background:#fff;border-color:#794d2f}
+.travel-dock {position:fixed;z-index:3;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(875px,92vw);display:grid;gap:.4rem;pointer-events:none}
+.travel-dock>* {pointer-events:auto}
+.travel-toolbar,.travel-person-links,.travel-bottom {display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.travel-toolbar {justify-content:flex-end}
+.travel-toolbar .hud-small,.travel-person-links button {min-height:40px}
+.travel-card.world-dialog {padding:.8rem 1.2rem;max-height:55dvh;overflow:auto}
+.travel-card h2 {font:700 1.25rem/1.5 var(--serif);margin:.3rem 0}
+.travel-intro,.travel-cue,.travel-card p {margin:.45rem 0;line-height:1.55}
+.travel-card .travel-jp {font:650 clamp(1.2rem,2.5vw,1.85rem)/1.55 var(--serif)}
+.travel-bottom {margin-top:.4rem}
+.travel-card .travel-message {font-size:.9rem;color:#6a4d31}
+.travel-person-links .btn {padding:.3rem .7rem}
+.travel-invite p {margin:.3rem 0}
+.travel-invite {margin-top:.4rem}
+.travel-ending blockquote {margin:1rem 0;padding:.65rem 1rem;border-left:2px solid #97734d;font-size:1.25rem}
+.travel-ending h2 {font-family:var(--serif)}
+.travel-ending .btn {margin-left:.5rem}
+@media(max-width:650px){
+ .travel-legend {top:65px;padding:.4rem .65rem}
+ .travel-dock {width:calc(100vw - 16px);bottom:max(7px,env(safe-area-inset-bottom));gap:3px}
+ .travel-card.world-dialog {padding:.6rem .8rem;max-height:55dvh}
+ .travel-person,.travel-avatar {bottom:clamp(205px,39vh,390px)}
+ .travel-person img,.travel-avatar {height:clamp(78px,15vh,124px)}
+ .travel-name {max-width:135px}
+ .travel-toolbar .hud-small {min-height:32px}
+ .travel-intro {font-size:.93rem}
+}
+@media(max-height:555px) and (orientation:landscape){
+ .travel-legend{top:52px}.travel-person,.travel-avatar{bottom:42vh}.travel-person img,.travel-avatar{height:17vh}
+ .travel-dock{bottom:3px}.travel-card.world-dialog{max-height:39vh}
+}
+@media(prefers-reduced-motion:reduce){.travel-avatar.walking{animation:none}.travel-avatar{transition:none}}
+.travel-own {margin:.4rem 0;border-left:2px solid #ad9b7f;padding:.13rem .6rem;color:#615642;font-size:.95rem}
+.travel-own small {margin-right:.3rem}.travel-own button {font-size:.82rem}
+.travel-land {bottom:clamp(100px,18vh,170px);background:#c2b397}
+.travel-backdrop:not(.closeup) {filter:brightness(.65) blur(4px);transform:scale(1.02)}
+.travel-avatar,.travel-person {bottom:6.5%}
+@media(max-width:760px){
+ .travel-street .mast,.travel-street .brand,.travel-street .header-end,.travel-street .primary{flex-wrap:nowrap;white-space:nowrap}
+ .travel-street .primary button{width:32px;height:32px;justify-content:center}
+ .travel-street .primary button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .travel-street .primary button svg{width:16px;height:16px}
+ .travel-field {min-width:max(100%,460px)}
+ .travel-land {bottom:clamp(170px,26dvh,240px)}
+ .travel-avatar,.travel-person {bottom:6%}
+}
+@media(max-width:360px){.travel-street .brand-text{display:none}}

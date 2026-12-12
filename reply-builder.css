@@ -1,0 +1,12 @@
+.journey-composer{margin:.55rem 0;color:#493b2d}
+.reply-tabs,.reply-controls,.reply-bank,.reply-built{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem}
+.reply-tabs{margin-bottom:.55rem}.reply-tab,.reply-word{font:inherit;cursor:pointer}
+.reply-tab{min-height:38px;border:0;border-bottom:2px solid transparent;background:transparent;color:#6b5944;padding:.3rem .55rem}
+.reply-tab[aria-pressed="true"]{border-color:#83633e;color:#48341e;font-weight:700}
+.reply-built{min-height:46px;background:#f2eddf;border-bottom:1px solid #aa9576;border-radius:.4rem .4rem 0 0;padding:.35rem .5rem}
+.reply-blank,.reply-feedback,.reply-free span,.reply-sample small{font-size:.9rem;line-height:1.5}
+.reply-bank{padding:.55rem 0}.reply-word{min-height:38px;padding:.22rem .6rem;background:#fffaf1;border:1px solid #bdab8c;border-radius:.45rem;color:inherit}
+.reply-word.picked{background:#fffdf8}.reply-word:disabled{opacity:.36;cursor:default}
+.reply-free{display:grid;gap:.3rem}.reply-free textarea{width:100%;background:#fffaf2;color:inherit;padding:.45rem .65rem;border:1px solid #b09f88;border-radius:.4rem;font:inherit;line-height:1.5;resize:vertical;box-sizing:border-box}
+.reply-sample{margin:.48rem 0;padding:.35rem .65rem;border-left:2px solid #9b8056}.reply-sample p{margin:.15rem 0;overflow-wrap:anywhere}.reply-controls{margin-top:.4rem}.journey-composer button:focus-visible{outline:2px solid #765837;outline-offset:2px}
+@media(max-width:650px){.reply-controls .text-button{min-height:36px}.reply-word{min-height:40px}.reply-controls .btn{min-height:38px}.journey-composer .reply-bank{gap:.3rem}.reply-built{min-height:44px}}

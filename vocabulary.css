@@ -1,0 +1,50 @@
+.vt {--vt-ink:#253c33;--vt-muted:#59685e;--vt-edge:#cbcbb9;--vt-paper:#fffdf5;--vt-red:#a54833;color:var(--vt-ink);}
+.vt * {box-sizing:border-box;}
+.vt p,.vt h2,.vt h3 {margin:0;}
+.vt h2,.vt h3,.vt [lang=ja] {font-family:"Hiragino Mincho ProN","Yu Mincho","Songti SC",serif;}
+.vt p {line-height:1.65;}
+.vt .vt-head h2 {font-size:clamp(1.4rem,4vw,1.9rem);line-height:1.45;margin:.15rem 0 .55rem;}
+.vt .vt-meta,.vt .vt-row small,.vt .vt-progress,.vt .vt-saved {font-size:.82rem;color:var(--vt-muted);}
+.vt button {cursor:pointer;font:inherit;}
+.vt button:disabled {cursor:default;opacity:.6;}
+.vt button:focus-visible,.vt input:focus-visible {outline:2px solid var(--vt-red);outline-offset:2px;}
+.vt-tabs,.vt-actions,.vt-back,.vt-progress,.vt-pager,.vt-summary {display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;}
+.vt-tabs {margin:.5rem 0;}
+.vt-tab,.vt-mini,.vt-choice {border:1px solid var(--vt-edge);border-radius:4px;color:var(--vt-ink);background:var(--vt-paper);padding:.5rem .7rem;}
+.vt-tab[aria-pressed=true] {background:var(--vt-ink);border-color:var(--vt-ink);color:#fff;}
+.vt-personal .vt-tab {font-size:.87rem;}
+.vt-summary {margin:.9rem 0 .55rem;justify-content:space-between;padding:.85rem 1rem;border:1px solid #aebcaa;border-radius:5px;background:#edf1e4;}
+.vt-summary strong {font-family:Georgia,serif;font-size:1.7rem;}
+.vt-summary strong small,.vt-summary p {font-family:inherit;font-size:.87rem;font-weight:400;}
+.vt-guide,.vt-empty {color:var(--vt-muted);margin:.75rem 0!important;}
+.vt-empty {padding:.8rem;border-left:3px solid #9da68c;background:#f4f2e6;}
+.vt-wordlist {margin-top:.7rem;border-top:1px solid var(--vt-edge);}
+.vt-row {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:center;gap:.65rem;padding:.65rem .1rem;border-bottom:1px solid var(--vt-edge);}
+.vt-row>span {overflow-wrap:anywhere;}
+.vt-row small,.vt-row-word b {display:block;}
+.vt-row-word b {font-size:1.08rem;}
+.vt-gloss {font-size:.96rem;}
+.vt-row>div {display:flex;gap:.35rem;align-items:center;}
+.vt-mini {font-size:.78rem!important;line-height:1.4;padding:.35rem .5rem;display:inline-flex;align-items:center;gap:.2rem;}
+.vt-pager,.vt-progress {justify-content:space-between;margin:.7rem 0;}
+.vt-flash {text-align:center;border:1px solid #b9baa2;border-radius:6px;padding:clamp(.9rem,3vw,1.6rem);background:#f6f2e5;}
+.vt-reading {color:var(--vt-muted);margin:.65rem 0 .1rem!important;line-height:1.4!important;}
+.vt-flash h3 {font-size:clamp(1.5rem,6.8vw,2.6rem);line-height:1.4;margin:0 0 .8rem;overflow-wrap:anywhere;}
+.vt-saved {display:block;margin-top:.45rem;}
+.vt-faceanswer {display:grid;gap:.3rem;margin:1rem 0;padding:.65rem .8rem;background:#eaf0e1;border-left:4px solid #678367;}
+.vt-faceanswer strong {font-size:1.15rem;}
+.vt-faceanswer small,.vt-guessline {color:var(--vt-muted);}
+.vt-prompt {display:block;font-weight:650;margin:.9rem 0 .45rem;}
+.vt input {display:block;width:100%;font:inherit;background:var(--vt-paper);color:var(--vt-ink);border:1px solid var(--vt-edge);border-radius:4px;padding:.6rem .7rem;}
+.vt-actions {justify-content:flex-end;margin:.85rem 0 .3rem;}
+.vt-back {margin-top:.55rem;}
+.vt-choices {display:grid;gap:.5rem;margin:.75rem 0;}
+.vt-choice {display:flex;align-items:baseline;gap:.6rem;text-align:start;line-height:1.5;padding:.65rem .75rem;overflow-wrap:anywhere;}
+.vt-choice>span:first-child {font-size:.85rem;color:var(--vt-muted);}
+.vt-choice:disabled {opacity:1!important;}
+.vt-correct {border-color:#728e70;background:#e7efdc;}
+.vt-wrong {border-color:#b57b68;background:#f7e6df;}
+.vt-explain {padding:.65rem .8rem;background:#f1efe2;border-left:3px solid #a18b64;}
+.vt-result>p {display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap;padding:.45rem .05rem;border-bottom:1px solid var(--vt-edge);}
+.vt-result small {color:var(--vt-muted);}
+@media(max-width:520px){.vt-row{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:.3rem .65rem;}.vt-row>div{grid-column:1/-1;justify-content:flex-end;}.vt-summary{padding:.7rem;}}
