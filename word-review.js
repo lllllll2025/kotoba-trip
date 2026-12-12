@@ -27,7 +27,7 @@ window.openWordReview = (() => {
       (inProgress?button('resume','继续上次的 '+inProgress.round.base.length+' 个词','btn primary-btn'):
        due.length?button('start','复习 '+Math.min(3,due.length)+' 个词','btn primary-btn'):
        all.length?button('early','提前温习 '+Math.min(3,all.length)+' 个词','btn'):btn('vocab-study','学本课单词','btn primary-btn','book'))+
-      (all.length?'<h3 class="review-upcoming">我的复习安排</h3><ul class="trail-results">'+all.slice(0,6).map(e=>'<li><span lang="ja">'+E(e.w[0])+'</span><small>第 '+pad(e.id)+' 课 · '+near(e.due,today)+'</small></li>').join('')+'</ul>':'')+
+      (all.length?'<h3 class="review-upcoming">我的复习安排</h3><ul class="trail-results">'+all.slice(0,6).map(e=>'<li><span lang="ja">'+E(e.w[0])+'</span><small>教材第 '+pad(e.id)+' 课 · '+near(e.due,today)+'</small></li>').join('')+'</ul>':'')+
       '<p class="vt-guide">首次独立想起后，依次在 1、3、7、14、30 天后再练。隔天到期又答对两次，才记为掌握。</p>');
   }
   function begin(early){
@@ -40,7 +40,7 @@ window.openWordReview = (() => {
   function exercise(){
     const s=state.wordReviewRound;if(!s){home();return;}
     const {round}=s,e=s.entries[round.queue[round.at]];
-    mount('<span class="vt-meta">第 '+pad(e.id)+' 课 · '+(round.at+1)+' / '+round.queue.length+'</span><h2>'+
+    mount('<span class="vt-meta">教材第 '+pad(e.id)+' 课 · '+(round.at+1)+' / '+round.queue.length+'</span><h2>'+
       (round.at>=round.base.length?'刚才的词，再试一次':'还记得怎么说吗？')+'</h2><div class="word-recall"></div>');
     attachWordRound(body.querySelector('.word-recall'),round,{
       forms:e.w.slice(0,2),written:e.w[0],reading:e.w[1],meaning:e.w[2],example:WordExamples.detail(e.w,e.id),play:()=>playText(e.w[1],1,e.id),

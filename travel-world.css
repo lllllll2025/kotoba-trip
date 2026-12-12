@@ -58,12 +58,12 @@
 .travel-backdrop:not(.closeup) {filter:brightness(.65) blur(4px);transform:scale(1.02)}
 .travel-avatar,.travel-person {bottom:6.5%}
 @media(max-width:760px){
- .travel-street .mast,.travel-street .brand,.travel-street .header-end,.travel-street .primary{flex-wrap:nowrap;white-space:nowrap}
- .travel-street .primary button{width:32px;height:32px;justify-content:center}
- .travel-street .primary button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- .travel-street .primary button svg{width:16px;height:16px}
+ .immersive .mast,.immersive .brand,.immersive .header-end,.immersive .primary{flex-wrap:nowrap;white-space:nowrap}
+ .immersive .primary button{width:34px;height:34px;justify-content:center}
+ .immersive .primary button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .immersive .primary button svg{width:17px;height:17px}
  .travel-field {min-width:max(100%,460px)}
  .travel-land {bottom:clamp(170px,26dvh,240px)}
  .travel-avatar,.travel-person {bottom:6%}
 }
-@media(max-width:360px){.travel-street .brand-text{display:none}}
+@media(max-width:370px){.immersive .brand-text{display:none}}

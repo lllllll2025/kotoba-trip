@@ -220,7 +220,7 @@ function installRivalGame(rivals) {
   function hub(){
     match=null;
     const count=dueCount(), warm=!state.done.length;
-    const summary=warm?'热身只取当前第 '+pad(state.lesson)+' 课。':'可挑战已完成的 '+rank()+' 课，当前有 '+count+' 项待复习。';
+    const summary=warm?'热身只取当前第 '+pad(state.lesson)+' 站。': '可挑战已完成的 '+rank()+' 站，当前有 '+count+' 项待复习。';
     const filters=Object.entries(names).map(([key,label])=>act('filter',E(label),key,'rv-filter','aria-pressed="'+(filter===key)+'"')).join('');
     const countFor=op=>filteredCards(op).length;
     const available=countFor('mix');
@@ -241,7 +241,7 @@ function installRivalGame(rivals) {
     const id=unpack(item.key).id, part=answered?(picked===q.answer?'right':'wrong'):'greet';
     const once=!match.met.has(item.who);match.met.add(item.who);
     const opts=q.choices.map((text,i)=>act('pick','<span>'+String.fromCharCode(65+i)+'</span>'+E(text),i,'rv-answer '+(!answered?'':i===q.answer?'rv-ok':i===picked?'rv-wrong':''),answered?'disabled':'')).join('');
-    mount(r.name+' · 复习挑战','<header class="rv-round rv-'+r.color+'">'+stamp(item.who)+'<div><span class="rv-meta">'+(!state.done.length?'热身':'复习')+' · 第 '+pad(id)+' 课 · '+(match.i+1)+' / '+match.items.length+'</span><h2>'+E(r.name)+'</h2>'+sayLine(item.who,part)+'</div></header>'+
+    mount(r.name+' · 复习挑战','<header class="rv-round rv-'+r.color+'">'+stamp(item.who)+'<div><span class="rv-meta">'+(!state.done.length?'热身':'复习')+' · 第 '+pad(id)+' 站 · '+(match.i+1)+' / '+match.items.length+'</span><h2>'+E(r.name)+'</h2>'+sayLine(item.who,part)+'</div></header>'+
       '<div class="rv-test"><h3>'+E(q.prompt)+'</h3>'+(q.audio?act('listen',icon('volume',16)+' 听题目语音','','audio-btn'):'')+
       '<div class="rv-answers">'+opts+'</div>'+(answered?'<p role="status" class="rv-explanation"><b>'+(picked===q.answer?'答对了。':'正确答案是 '+String.fromCharCode(65+q.answer)+'。')+'</b> '+E(q.why)+'</p>':'')+'</div>'+
       '<div class="rv-controls">'+act('hub','回到小屋','','text-button')+(answered?act('next',match.i===match.items.length-1?'查看本轮结果':'继续挑战','','btn primary-btn'):'')+'</div>');
@@ -254,8 +254,8 @@ function installRivalGame(rivals) {
     const total=match.items.length, points=match.items.filter(x=>x.picked===x.q.answer).length, book=sync();
     const lines=match.items.map(item=>{
       const {id}=unpack(item.key),rec=book.cards[item.key],overdue=isDue(rec);
-      const add=overdue?'下轮再练':'再学 '+Math.max(1,rec.at-rank())+' 课或约 '+Math.max(1,Math.ceil((rec.time-now())/day))+' 天后再见';
-      return '<li><b>'+E(rivals[item.who].name)+' · 第 '+pad(id)+' 课</b><span>'+E(add)+'</span></li>';
+      const add=overdue?'下轮再练':'再学 '+Math.max(1,rec.at-rank())+' 站或约 '+Math.max(1,Math.ceil((rec.time-now())/day))+' 天后再见';
+      return '<li><b>'+E(rivals[item.who].name)+' · 第 '+pad(id)+' 站</b><span>'+E(add)+'</span></li>';
     }).join('');
     mount('反派复习 · 战报','<section class="rv-head"><span class="rv-meta">本轮记录已保存</span><h2>答对 '+points+' / '+total+' 题</h2></section><ul class="rv-schedule">'+lines+'</ul><div class="rv-controls">'+act('end','回到旅程','','btn')+act('hub','回小屋选对手','','btn primary-btn')+'</div>');
   }

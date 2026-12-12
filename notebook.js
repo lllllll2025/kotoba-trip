@@ -30,13 +30,13 @@ const notebook = (() => {
   ];
 
   function journal() {
-    const current=lesson(), totalWrong=state.miss.length+state.wordMiss.length;
+    const current=lesson(),short=ShortCourses.current(state),totalWrong=state.miss.length+state.wordMiss.length;
     main.innerHTML='<div class="nb-journal"><section class="page-title"><div class="kicker"><span class="dash"></span> STUDY JOURNAL</div><h1>学习手帖</h1><p>把旅途中的声音、词语和问题收进同一本手帖。</p></section>'+
-      '<section class="nb-feature"><div><span class="nb-tag">第 '+pad(current.id)+' 课 · '+E(current.place)+'</span><h2>'+E(current.title)+'</h2><p>'+current.points.length+' 个语法点 · '+current.words.length+' 张场景词卡 · '+(VOCAB[current.id]||[]).length+' 条教材词目</p></div>'+button('lesson-notes','翻开本课笔记','','btn primary-btn','book')+'</section>'+
+      '<section class="nb-feature"><div><span class="nb-tag">第 '+pad(short)+' / 96 课 · '+E(current.place)+'</span><h2>'+E(SHORT_STORIES[short].title)+'</h2><p>教材第 '+pad(current.id)+' 课 · '+current.points.length+' 个语法点 · '+current.words.length+' 张场景词卡 · '+(VOCAB[current.id]||[]).length+' 条教材词目</p></div>'+button('lesson-notes','翻开本站笔记','','btn primary-btn','book')+'</section>'+
       '<section class="nb-group"><h2>发音与词汇</h2><div class="nb-cards">'+
       studyCard('nb-kana','五十音练习室','平片假名、长短音与听辨','phones')+
       studyCard('nb-reference','数字与活用','时间、数量与词形变化','pen')+
-      studyCard('course-plan','本课学习顺序','词汇通行测、对话、语法与造句','flag')+studyCard('course-my-writing','我的造句','回看旅途中自己写下的日语','pen')+studyCard('word-review','今日复习',reviewSummary(),'repeat')+studyCard('vocab-study','本课单词学习','每组三词，练听辨和主动回想','book')+studyCard('vocab-saved','我的生词本','复习在对白里收藏的词语','bookmark')+studyCard('nb-dict','全书词库',words.length+' 个词条，可按课检索与听辨','search')+'</div></section>'+
+      studyCard('course-plan','本课学习顺序','词汇通行测、对话、语法与造句','flag')+studyCard('course-my-writing','我的造句','回看旅途中自己写下的日语','pen')+studyCard('word-review','今日复习',reviewSummary(),'repeat')+studyCard('vocab-study','本站单词学习','每组三词，练听辨和主动回想','book')+studyCard('vocab-saved','我的生词本','复习在对白里收藏的词语','bookmark')+studyCard('nb-dict','全书词库',words.length+' 个词条，可按课检索与听辨','search')+'</div></section>'+
       '<section class="nb-group"><h2>复习与自测</h2><div class="nb-cards">'+
       studyCard('nb-review','错题回顾',totalWrong?'还有 '+totalWrong+' 道值得再试一次':'闯关和听辨中的错题会收在这里','repeat')+
       studyCard('nb-marks','收藏的句子',state.marks.length+' 条旅途对话','bookmark')+
@@ -54,13 +54,13 @@ const notebook = (() => {
     const content=tab==='grammar'?l.points.map(([form,desc,jp,zh])=>
       '<article class="nb-grammar"><h3 lang="ja">'+E(form)+'</h3><p>'+E(desc)+'</p><div><span><b lang="ja">'+E(jp)+'</b><small>'+E(zh)+'</small></span>'+speaker(jp,l.id,'听例句')+'</div></article>').join(''):
       wordRows((tab==='scene'?l.words:VOCAB[l.id]).map(([jp,kana,zh,pos])=>({jp,kana,zh,pos,id:l.id})),false);
-    openModal('本课笔记','<div class="nb">'+title('第 '+pad(l.id)+' 课 · '+l.place,l.title)+tabs+content+
+    openModal('本站笔记','<div class="nb">'+title('教材第 '+pad(l.id)+' 课 · '+l.place,l.title)+tabs+content+
       '<div class="nb-footer">'+button('reading','第 '+unit()+' 单元读解',unit(),'btn','book')+'</div></div>');
   }
 
   function wordRows(rows,showLesson=true) {
     return '<div class="nb-word-list">'+rows.map(w=>
-      '<div class="nb-word"><span><small lang="ja">'+E(w.kana)+'</small><b lang="ja">'+E(w.jp)+'</b></span><span>'+E(w.zh)+(w.pos?'<small>'+E(w.pos)+'</small>':'')+(showLesson?'<small>第 '+pad(w.id)+' 课</small>':'')+'</span>'+speaker(w.kana,w.id)+'</div>').join('')+'</div>';
+      '<div class="nb-word"><span><small lang="ja">'+E(w.kana)+'</small><b lang="ja">'+E(w.jp)+'</b></span><span>'+E(w.zh)+(w.pos?'<small>'+E(w.pos)+'</small>':'')+(showLesson?'<small>教材第 '+pad(w.id)+' 课</small>':'')+'</span>'+speaker(w.kana,w.id)+'</div>').join('')+'</div>';
   }
   function filtered() {
     const needle=norm(dict.query);
@@ -77,7 +77,7 @@ const notebook = (() => {
       '<span>'+ (dict.page+1)+' / '+pages+'</span>'+button('nb-dict-page','下一页',1,'btn compact','next',dict.page+1>=pages?'disabled':'')+'</nav>':'');
   }
   function dictionary() {
-    const opts='<option value="0">全书 · 48 课</option>'+lessons.map(l=>'<option value="'+l.id+'"'+(l.id===dict.lesson?' selected':'')+'>第 '+pad(l.id)+' 课 · '+E(l.title)+'</option>').join('');
+    const opts='<option value="0">教材 · 48 课</option>'+lessons.map(l=>'<option value="'+l.id+'"'+(l.id===dict.lesson?' selected':'')+'>教材第 '+pad(l.id)+' 课 · '+E(l.title)+'</option>').join('');
     openModal('全书词库','<div class="nb">'+title(words.length+' 条教材词目','全书词库')+'<div class="nb-search"><label>查找词语<input id="nb-query" type="search" placeholder="日文、假名或中文" value="'+E(dict.query)+'"></label><label>课次<select id="nb-filter">'+opts+'</select></label></div><div id="nb-dict-list"></div></div>');
     body.querySelector('#nb-query').addEventListener('input',e=>{dict.query=e.target.value;dict.page=0;dictList();});
     body.querySelector('#nb-filter').addEventListener('change',e=>{dict.lesson=+e.target.value;dict.page=0;dictList();});

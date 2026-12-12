@@ -51,6 +51,7 @@ window.Immersion=(()=>{
   }
   function has(w){refresh();return mixedWords.has(key(w));}
   function learn(w,id,bank){
+    window.wordMemory?.seen?.(w,id);
     window.OralCoach?.enroll(w,id);
     const k=key(w);if(!ui().learned[k])ui().learned[k]={w:w.slice(0,3),id,bank};
     mixedWords.set(k,{w,id,bank});changed();save();

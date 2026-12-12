@@ -49,3 +49,20 @@
 .course-term{font:inherit;display:inline;color:inherit;padding:0;border:0;border-bottom:1px dotted #948773;background:transparent;line-height:inherit}
 .course-term.term-focus{background:#f2dfba;border-radius:2px;color:#794126}
 .course-term:hover,.course-term:focus-visible{background:#efdfc7}
+
+.mini-pair,.map-jump,.map-jump label{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mini-pair .selected,.route-row.here{color:#93422d;background:#f6ead5}
+.mini-pair .selected{border-color:#ac7351}
+.map-jump{margin-top:16px;gap:16px}
+.map-jump label{color:#625c4b;font-size:14px}
+.map-jump select{max-width:100%;padding:9px 10px;background:#fffbf2;border:1px solid #d5c8b6;border-radius:8px;color:#444b3c;font:14px var(--sans)}
+.route-card{scroll-margin-top:100px}
+.route-row{min-height:42px}
+.route-row b{font-weight:500}
+.route-row small{color:#667355;white-space:nowrap;font-size:12px}
+.route-row.here{padding-inline:7px;border-radius:5px}
+.route-row.here b{font-weight:700}
+.route-row svg{flex-shrink:0}
+#branch-link{display:contents}
+.travel-toolbar .short-pin{color:#7d3e27;border:1px solid #c09070}
+@media(max-width:560px){.map-jump{gap:10px}.route-row{min-height:44px}.route-card{scroll-margin-top:116px}.course-plan li{min-height:42px}}

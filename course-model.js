@@ -110,5 +110,5 @@ window.CourseModel=(()=>{
     const chars=Array.from(String(reading).normalize('NFKC'));
     return shuffle([...chars,...shuffle(Array.from('あおいかくきけこさしすせそたちつてとなにのまみりれんー').filter(c=>!chars.includes(c))).slice(0,2)]);
   }
-  return {stages,segment,quiz,defaultReview,score,frameCheck,sampleSlots,jpText,shuffle,kanaTiles,wordAudio,clipKey};
+  return {stages,segment,quiz,wordQuestion,choice,defaultReview,score,frameCheck,sampleSlots,jpText,shuffle,kanaTiles,wordAudio,clipKey};
 })();

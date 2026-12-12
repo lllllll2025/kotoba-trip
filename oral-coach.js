@@ -17,6 +17,10 @@ window.OralCoach=(()=>{
   function recoverKnown(lesson){
     for(const e of Object.values(state.immersion?.learned||{}))if(e.id<=lesson)enroll(e.w,e.id);
     for(const e of Object.values(state.vocabLearning?.records||{}))if(e.id<=lesson&&e.status&&e.status!=='new')enroll(e.w,e.id);
+    for(const [n,r] of Object.entries(state.shortCourse?.lessons||{})){
+      const {id,side}=ShortCourses.locate(+n);
+      if(id<=lesson&&r.stage>=2)for(const row of WORD_TASKS[id][side].turns)enroll(row.word,id);
+    }
     for(const [id,c] of Object.entries(state.guidedLessons||{})){
       if(+id>lesson)continue;
       for(const side of [0,1])if(c.stage>=(side?7:2))for(const row of WORD_TASKS[id][side].turns)enroll(row.word,+id);
@@ -93,7 +97,9 @@ window.OralCoach=(()=>{
       d.pending=run;
     }
     const row=rows[run.index],echo=OralLex.echo(item,run.index);
-    const voice=(role,rate=1)=>{const sound=OralLex.sound(item,role==='echo'?{echo}:row,role);playText(sound.text,rate,sound.bank);};
+    const voice=(role,rate=1)=>{const sound=OralLex.sound(item,role==='echo'?{echo}:row,role);playText(sound.text,rate,sound.bank);
+      if(role==='ask'&&state.auto&&window.warmVoice){const answer=OralLex.sound(item,row,'say');warmVoice(answer.text,answer.bank);}
+    };
     const html=(zh,ja)=>Immersion.html(zh,ja,2);
     function show(focus){
       const first=history.spoken===0,reading=item.w[1],reveal=run.revealed;

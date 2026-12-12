@@ -46,7 +46,7 @@ window.CourseWriting=(()=>{
         (w.verdict==='other'?'<p lang="ja">本段练习 '+E(frame)+'</p>':'')+'</div>';
     }
     const allow=w.checked&&['frame','other'].includes(w.verdict);
-    return shell((ctx.side?'第二':'第一')+'段 · 应用练习',prompt,tabs+fields+verdict+models(ctx)+
+    return shell('第 '+pad(ctx.n)+' 课 · 自己造句',prompt,tabs+fields+verdict+models(ctx)+
       foot(primary('write-check','检查句型'),allow?action('write-record','录下这句话','btn compact','mic'):'',
         allow?primary('write-save','已核对意思，收入手帖'):''));
   }

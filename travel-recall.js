@@ -15,6 +15,10 @@ window.TravelRecall=(()=>{
     }
     for(const r of Object.values(state.vocabLearning?.records||{}))if(r.status&&r.status!=='new')add(r.w,r.id,r.status==='weak');
     for(const r of Object.values(state.immersion?.learned||{}))add(r.w,r.id,false,r.bank);
+    for(const [n,r] of Object.entries(state.shortCourse?.lessons||{})){
+      const {id,side}=ShortCourses.locate(+n);
+      if(id<lesson&&r.stage>=2)for(const row of WORD_TASKS[id][side].turns)add(row.word,id,false);
+    }
     // Older courses predate word-level history. A passed gate still identifies the exact three words studied.
     for(const [id,c] of Object.entries(state.guidedLessons||{})){
       if(Number(id)>=lesson)continue;
@@ -51,6 +55,10 @@ window.TravelRecall=(()=>{
     let row,bank;
     switch(kind){
       case 'd':row=LESSONS[id-1].dialogue[a].slice(1);bank={name:'scene',id,key:row[0]};break;
+      case 'b':{
+        const t=ShortCourses.segment(ShortCourses.number(id,a)).turns[b];
+        row=[t.jp,t.kana,t.zh];bank=t.sound.bank;break;
+      }
       case 'c':case 'w':{
         const unit=CourseModel.segment(id,a),t=(kind==='c'?unit.turns:unit.models)[b];
         row=[t.jp,t.kana,t.zh];bank=t.sound.bank;break;
@@ -73,6 +81,10 @@ window.TravelRecall=(()=>{
     const reached=scene>=4?(state.storyJourneys?.[lesson]?.reached||0)-1:scene;
     const available=refs.filter(([id,kind,spot,turn])=>{
       if(id>lesson)return false;
+      if(kind==='b'){
+        const r=state.shortCourse?.lessons?.[ShortCourses.number(id,spot)];
+        return r&&(r.stage>2||(r.stage===2&&(r.steps[2]?.pos||0)>=turn));
+      }
       if(kind==='n'){
         const station=state.travelMap?.stations?.[id],contact=TRAVEL_STOPS[id][spot];
         return station?.visits?.[contact.key]||station?.active===contact.key&&station.turn>=turn;
@@ -187,7 +199,7 @@ window.TravelRecall=(()=>{
           (run.missed?'<p role="status" class="course-note">'+E(label('再听一遍，注意原句里的词形。','録音をもう一度聞いて、言葉の形に注意しましょう。'))+'</p>':'')+
           '<div class="course-actions">'+button('skip','先赶路','先に進む','text-button')+'</div>';
       }
-      openModal(label(...c.duty),'<section class="course-plan reply-sheet travel-recall"><small class="course-meta">'+E(label('第 '+e.id+' 课留下的声音','第'+e.id+'課で出会った言葉'))+'</small><h2>'+E(label(...c.duty))+'</h2><p>'+Immersion.html(...c.scene)+'</p>'+content+'</section>');
+      openModal(label(...c.duty),'<section class="course-plan reply-sheet travel-recall"><small class="course-meta">'+E(label('第 '+e.id+' 站留下的声音','第'+e.id+'駅で出会った言葉'))+'</small><h2>'+E(label(...c.duty))+'</h2><p>'+Immersion.html(...c.scene)+'</p>'+content+'</section>');
       const sheet=body.querySelector('.travel-recall'),field=sheet.querySelector('input');
       if(field){
         field.oninput=()=>{run.draft=field.value;save();};

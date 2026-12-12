@@ -53,7 +53,11 @@ window.TravelWorld=(()=>{
   function open(){
     map();openPage('walk');
   }
-  function toCourse(){openPage('story');}
+  function courseNumber(){
+    const book=ShortCourses.upgrade(state),here=ShortCourses.current(state),other=here%2?here+1:here-1;
+    return book.finished[here]&&!book.finished[other]?other:here;
+  }
+  function toCourse(){LessonCourse.select(courseNumber());}
   function travelNext(){
     if(state.lesson>=48){finish();return;}
     state.lesson++;save();open(); 
@@ -78,7 +82,7 @@ window.TravelWorld=(()=>{
       '<div class="travel-dock"><nav class="travel-toolbar" aria-label="'+E(t('旅行工具','旅の道具'))+'">'+
       b('log','声音手帐','音の手帳','hud-small','book')+btn('oral-free',E(t('练一句','ひとこと練習')),'hud-small','mic')+
       (id>1?b('review','旧词委托','ことばの依頼','hud-small','phones'):'')+
-      b('course','本课学习','この課の学習','hud-small','flag')+'</nav>'+
+      b('course','第 '+pad(courseNumber())+' / 96 课','第'+courseNumber()+'課 / 96','hud-small short-pin','flag')+'</nav>'+
       '<article class="world-dialog travel-card" id="travel-card">'+(c?conversation(s,c):street(id,s,group,here))+'</article></div>';
     save();
     if(c&&s.turn===1)JourneyReply.bind(main,s.drafts[c.key]);
@@ -108,7 +112,8 @@ window.TravelWorld=(()=>{
     return '<div class="travel-meta">'+icon('compass',14)+' '+E(t('街头探访','町を歩く'))+'</div><p class="travel-intro">'+h(premise)+'</p>'+
       (s.letter&&!map().letters[s.letter]?'<p class="travel-message">'+h([s.from[0]+'捎来口信，'+TRAVEL_CONTACTS[s.letter].name[0]+'也在这条街上等你。',s.from[1]+'さんから伝言です。'+TRAVEL_CONTACTS[s.letter].name[1]+'さんもこの通りで待っています。'])+'</p>':'')+
       '<div class="travel-person-links">'+group.map((c,i)=>b('visit','找'+c.name[0],c.name[1]+'さんへ','btn compact',routeInk[c.route],i)).join('')+'</div>'+
-      '<div class="travel-bottom">'+b('story','进入本课故事委托','この課の依頼に入る','text-button','flag')+
+      '<div class="travel-bottom">'+b('story','故事委托','物語の依頼','text-button','flag')+
+      (!chosen?b('course','学第 '+pad(courseNumber())+' 课 · '+SHORT_STORIES[courseNumber()].title,'第'+courseNumber()+'課を学ぶ','btn primary-btn','play'):'')+
       (chosen?b('next',id<48?'去下一站':'去京都试听会',id<48?'次の駅へ':'京都の試聴会へ','btn primary-btn','ticket'):'')+'</div>';
   }
   function conversation(s,c){
@@ -203,7 +208,7 @@ window.TravelWorld=(()=>{
     if(op==='ending-audio'&&map().endings[value]){playText(TRAVEL_ENDINGS[value].line[0],1,{name:'travel',id:'ending',key:value});return;}
     if(page!=='walk')return;
     if(op==='course'){toCourse();return;}
-    if(op==='story'){toCourse();StoryJourney.enter();return;}
+    if(op==='story'){StoryJourney.enter();return;}
     if(op==='review'){TravelRecall.open(id,()=>{closeModal();draw();});return;}
     if(op==='visit'){visit(Number(value));return;}
     if(op==='next'&&s.pick){

@@ -173,7 +173,7 @@ window.StoryJourney=(()=>{
     }
     const runs=Object.entries(state.storyJourneys||{});
     openModal(labels('旅行故事','旅の物語'),'<section class="course-plan"><h2>'+text('走过的故事','旅で出会った物語',2)+'</h2>'+
-      (runs.length?runs.map(([id,p])=>{const c=STORY_CHAPTERS[id];return '<article><small>'+E(labels('第 '+id+' 课','第'+id+'課'))+'</small><h3>'+text(c.title,c.titleJa,3)+'</h3>'+
+      (runs.length?runs.map(([id,p])=>{const c=STORY_CHAPTERS[id];return '<article><small>'+E(labels('第 '+id+' 站','第'+id+'駅'))+'</small><h3>'+text(c.title,c.titleJa,3)+'</h3>'+
         action('archive-one',labels('翻看手帖','手帳を開く'),'btn compact','book',id)+'</article>';}).join(''):
         '<p>'+text('完成故事中的委托，这里就会留下现场线索和对话。','町で聞いた会話と手掛かりを、ここで読み返せます。',2)+'</p>')+'</section>');
   }

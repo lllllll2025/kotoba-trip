@@ -22,109 +22,39 @@ function progress(){return state.progress[state.lesson]||=(state.done.includes(s
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{notify('浏览器存储不可用，本次学习记录将保留到页面关闭。')}}
 function notify(msg){const t=document.querySelector('.toast'); t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true},3000)}
 function btn(action,label,cls='btn',glyph='',attrs=''){return '<button type="button" class="'+cls+'" data-action="'+action+'" '+attrs+'>'+(glyph?icon(glyph):'')+label+'</button>'}
-function chapterDone(n){return [1,2,3,4].every(x=>state.done.includes(4*(n-1)+x))}
+function chapterDone(n){return ShortCourses.completed(state,n)===8}
 const earned=()=>CHAPTERS.filter((_,i)=>chapterDone(i+1)).length;
 
 function chapterImage(n){return 'assets/place-'+n+'.webp'}
 function seal(n=unit(),small=false){const c=CHAPTERS[n-1];return '<div aria-hidden="true" class="ink-seal '+(small?'small-seal':'')+'"><div><small>旅 行 記 念</small>'+icon(n===1||n===12?'arc':(['map','leaf','coffee','bag','stamp','book'][(n-2)%6]),32)+'<b>'+E(c[0])+'</b></div></div>'}
 let player=null,playId=0,raf=0,utter=null,activeKey=null;
 function showPlaying(on){document.querySelectorAll('[data-action="play-line"] .play-symbol').forEach(el=>el.innerHTML=icon(on?'pause':'play',13));document.body.classList.toggle('voicing',on)}
-function stopAudio(){releaseLine();activeKey=null;playId++;cancelAnimationFrame(raf);if(player){player.pause();player.onended=null;player.onerror=null;player=null}if(utter){window.speechSynthesis?.cancel();utter=null}showPlaying(false)}
-function banks(){return [['scene',window.AUDIO_SCENE],['words',window.AUDIO_WORDS],['gloss',window.AUDIO_GLOSS],['extra',window.AUDIO_EXTRA],['errands',window.AUDIO_ERRANDS],['course',window.AUDIO_COURSE],['story',window.AUDIO_STORY],['talk',window.AUDIO_TALK],['travel',window.AUDIO_TRAVEL],['recall',window.AUDIO_RECALL],['oral',window.AUDIO_ORAL],['oralguide',window.AUDIO_ORALGUIDE]]}
+function stopAudio(){
+ activeKey=null;playId++;cancelAnimationFrame(raf);
+ if(player){player.onplaying=player.onended=player.onerror=player.onloadedmetadata=null;player.pause();player.removeAttribute('src');player.load();player=null;}
+ dialogueVoices.stop();
+ if(utter){utter.onend=utter.onerror=null;window.speechSynthesis?.cancel();utter=null;}
+ showPlaying(false);
+}
+function banks(){return [['scene',window.AUDIO_SCENE],['words',window.AUDIO_WORDS],['gloss',window.AUDIO_GLOSS],['extra',window.AUDIO_EXTRA],['errands',window.AUDIO_ERRANDS],['course',window.AUDIO_COURSE],['short',window.AUDIO_SHORT],['story',window.AUDIO_STORY],['talk',window.AUDIO_TALK],['travel',window.AUDIO_TRAVEL],['recall',window.AUDIO_RECALL],['oral',window.AUDIO_ORAL],['oralguide',window.AUDIO_ORALGUIDE]]}
 function lookup(key,bankHint){
  const all=banks().filter(([,data])=>data);
- if(bankHint&&typeof bankHint==='object'){
-   const entry=all.find(([name])=>name===bankHint.name)?.[1]?.[bankHint.id]?.[bankHint.key||key];
-   if(entry)return [bankHint.name+'-'+bankHint.id,...entry];
-   return;
+ function cue(name,id,k,data){
+   const original=data?.[id];
+   if(!original||!Object.hasOwn(original,k))return;
+   const group=name+id,fix=window.AUDIO_RETAKE?.[group]?.[k];
+   const spoken=window.CLIP_READINGS?.[group]?.[k];
+   if(fix)return ['retake-'+group,...fix,spoken];
+   return [name+'-'+id,...original[k],spoken];
  }
- if(bankHint!==undefined){for(const [name,bank] of all){const part=bank[bankHint];if(part&&Object.hasOwn(part,key))return [name+'-'+bankHint,...part[key]]}}
- for(const [name,bank] of all){const ids=[String(state.lesson),...Object.keys(bank)];for(const id of ids){if(bank[id]&&Object.hasOwn(bank[id],key))return [name+'-'+id,...bank[id][key]]}}
-}
-// Public edition: fetch just the MP3 frames for one line, keeping some lead-in
-// for the decoder's bit reservoir. The original files also work as a fallback.
-const lineSounds = new Map();
-let pendingSound;
-function releaseLine(){
-  pendingSound?.abort();
-  pendingSound=null;
-  if(player?.src.startsWith('blob:'))URL.revokeObjectURL(player.src);
-}
-async function voiceSlice(bank,start,duration,signal){
-  const key=bank+'@'+start;
-  if(lineSounds.has(key))return lineSounds.get(key);
-  const voice=bank.split('-')[0];
-  const oral=['oral','oralguide'].includes(voice);
-  const narrative=['travel','course','recall'].includes(voice);
-  const tagged=oral||narrative||voice==='story'||voice==='talk';
-  const header=narrative?253:tagged?227:0;
-  const bytesPerSecond=narrative?8000:oral?4000:6000;
-  const from=start+(tagged?1105/22050:0);
-  const frameDuration=576/22050;
-  const first=Math.max(0,Math.floor(from/frameDuration)-20);
-  const left=header+Math.floor(first*frameDuration*bytesPerSecond);
-  const right=header+Math.ceil((from+duration+0.14)*bytesPerSecond);
-  const response=await fetch('audio/'+bank+'.mp3',{headers:{Range:'bytes='+left+'-'+right},signal});
-  if(!response.ok)throw Error('Voice unavailable');
-  const bytes=new Uint8Array(await response.arrayBuffer());
-  let part;
-  if(response.status===200){
-    part={blob:new Blob([bytes],{type:'audio/mpeg'}),start};
-  }else{
-    if(response.status!==206||!response.headers.get('Content-Range')?.startsWith('bytes '+left+'-'))throw Error('Unexpected voice range');
-    const skip=bytes[0]===255&&bytes[1]===243?0:1;
-    if(bytes[skip]!==255||bytes[skip+1]!==243)throw Error('Unexpected MP3 frame');
-    part={blob:new Blob([bytes.subarray(skip)],{type:'audio/mpeg'}),start:from-first*frameDuration};
-  }
-  if(lineSounds.size>=32)lineSounds.delete(lineSounds.keys().next().value);
-  lineSounds.set(key,part);
-  return part;
-}
-
-function playText(key,rate=1,bankHint,onComplete){if(!key)return;stopAudio();activeKey=key;const ticket=playId,clip=lookup(key,bankHint);
- const finish=()=>{if(ticket!==playId)return;stopAudio();onComplete?.();};
- function fallback(){
-  if(ticket!==playId)return;
-  const voice=window.speechSynthesis?.getVoices().find(v=>v.lang.toLowerCase().startsWith('ja'));
-  if(!voice){notify('语音暂未载入，请再点一次播放。');return}
-  utter=new SpeechSynthesisUtterance(key);utter.lang='ja-JP';utter.voice=voice;utter.rate=rate*.92;utter.onend=finish;utter.onerror=()=>showPlaying(false);showPlaying(true);speechSynthesis.speak(utter)
- }
- if(!clip){fallback();return}
- const [bank,originalStart,duration]=clip;
- const src='audio/'+bank+'.mp3';
- function playClip(url,start,partial){
-  if(ticket!==playId)return;
-  const audio=new Audio(url);player=audio;audio.preload='auto';audio.playbackRate=rate;
-  const watch=()=>{if(ticket!==playId||audio!==player)return;if(audio.currentTime>=start+duration){finish();return}raf=requestAnimationFrame(watch)};
-  audio.onloadedmetadata=()=>{if(ticket===playId&&player===audio)audio.currentTime=start};audio.currentTime=start;
-  audio.onplaying=()=>{if(ticket!==playId||audio!==player)return;showPlaying(true);cancelAnimationFrame(raf);watch()};
-  audio.onerror=()=>{
-    if(ticket!==playId||player!==audio)return;
-    if(partial){URL.revokeObjectURL(url);playClip(src,originalStart,false);return;}
-    showPlaying(false);fallback();
-  };
-  audio.onended=finish;
-  audio.play().catch(err=>{
-    if(ticket!==playId||player!==audio||err.name==='AbortError')return;
-    showPlaying(false);
-    if(err.name==='NotAllowedError')notify('请点播放按钮收听。');
-    else if(!audio.error)fallback();
-  });
- }
- if(location.protocol==='file:'||!window.AbortController||(/AppleWebKit/.test(navigator.userAgent)&&!/Chrome|Chromium/.test(navigator.userAgent))){playClip(src,originalStart,false);return;}
- const controller=new AbortController();
- pendingSound=controller;
- const timer=setTimeout(()=>controller.abort(),8000);
- voiceSlice(bank,originalStart,duration,controller.signal).then(part=>{
-   if(ticket===playId)playClip(URL.createObjectURL(part.blob),part.start,true);
- }).catch(()=>{
-   if(ticket===playId)playClip(src,originalStart,false);
- }).finally(()=>clearTimeout(timer));
+ if(bankHint&&typeof bankHint==='object')return cue(bankHint.name,bankHint.id,bankHint.key||key,all.find(([name])=>name===bankHint.name)?.[1]);
+ for(const [name,data] of all){const entry=cue(name,bankHint??state.lesson,key,data);if(entry)return entry;}
+ for(const [name,data] of all)for(const id of Object.keys(data)){const entry=cue(name,id,key,data);if(entry)return entry;}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopAudio();if(recordLocation)closeModal()}});
 function autoPlay(text){if(state.auto&&text)playText(text)}
 function refreshHeader(){
- document.querySelectorAll('.primary button').forEach(b=>{b.classList.toggle('active',b.dataset.action===page);if(b.dataset.action===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ document.querySelectorAll('.primary button').forEach(b=>{b.classList.toggle('active',b.dataset.action===(page==='walk'?'story':page));if(b.dataset.action===(page==='walk'?'story':page))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  const t=document.querySelector('.sound-toggle');t.innerHTML=icon(state.auto?'volume':'mute',17)+'<span>自动配音'+(state.auto?'开':'关')+'</span>';t.setAttribute('aria-pressed',state.auto);fillIcons()
 }
 function cleanupModal(){window.Immersion?.closeTip();window.stopComic?.();if(recordLocation){window.unmountSpeaking?.();recordLocation=false}stopAudio()}
@@ -132,31 +62,34 @@ function openModal(label,html){if(modal.open)cleanupModal();else stopAudio();doc
 function closeModal(){cleanupModal();if(modal.open)modal.close();refreshWordReviewPin();const tag=document.querySelector('.rival-pin span');if(tag&&window.rivalDueCount){const n=rivalDueCount();tag.textContent='反派复习'+(n?' · '+n:'')}}
 modal.addEventListener('cancel',e=>{e.preventDefault();closeModal()});modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModal()}});
 function resetResponse(){quizResult=null;reveal=false}
-function openPage(p){worldObserver?.disconnect();closeModal();document.body.classList.remove('looking');document.body.classList.remove('travel-street');document.body.classList.toggle('immersive',p==='story'||p==='walk');if(state.travelMap){state.travelMap.open=p==='walk';save()}page=p;resetResponse();render();window.scrollTo(0,0)}
-function goLesson(id){if(!lessons.some(l=>l.id===id))return;state.lesson=id;save();openPage('story');window.rivalAfterLesson?.(id,false);if(window.LessonCourse?.showing()){if(state.auto)LessonCourse.hear();return;}if(!window.WordTrail?.showing()&&progress().phase==='talk'&&currentTurn()[0]==='npc')autoPlay(currentTurn()[1]);else if(!window.WordTrail?.showing()&&progress().phase==='quiz')autoPlay(lesson().quiz[progress().q].audio)}
+function openPage(p){worldObserver?.disconnect();closeModal();document.body.classList.remove('looking');document.body.classList.remove('travel-street');document.body.classList.toggle('immersive',p==='story'||p==='walk');if(p==='walk'||p==='story'){if(state.travelMap)state.travelMap.open=p==='walk';state.adventure=p;save()}page=p;resetResponse();render();window.scrollTo(0,0)}
+function goLesson(id){
+ if(!lessons.some(l=>l.id===id))return;
+ LessonCourse.select(ShortCourses.current(state,id));
+}
 function render(){refreshHeader();if(page==='walk')TravelWorld.render();else if(page==='story')renderStory();else if(page==='route')renderRoute();else renderJournal()}
 function timeline(){
  const p=progress(),l=lesson(),current=['talk','quiz','speak','complete'].indexOf(p.phase);
  const steps=[['听角色对话','听懂人物和现场线索','phones'],['情境闯关','听辨、应答与推理','flag'],['口语跟读','录下自己的日语回应','mic']];
  return '<section class="panel itinerary"><div class="panel-head"><h2>'+icon('flag',19)+'本课任务</h2><span class="count">'+Math.min(current,3)+' / 3</span></div><ol class="steps">'+steps.map(([name,desc,ic],i)=>'<li class="'+(i<current?'done':i===current?'now':'')+'"><span class="step-dot">'+(i<current?icon('check',13):pad(i+1))+'</span><div><b>'+name+'</b><small>'+desc+'</small></div></li>').join('')+'</ol><button data-action="lesson-notes" class="notes-link">'+icon('book',16)+'查看本课语法与词汇'+icon('next',14)+'</button></section>'
 }
-function passport(){return '<section class="passport"><div class="passport-band">'+icon('bag',18)+'<h2>旅行护照</h2><small>旅のパスポート</small></div><div class="pass-inner"><div><span class="micro">已完成课程</span><div class="pass-count">'+pad(state.done.length)+'<em> / 48 课</em></div></div>'+seal(unit(),true)+'</div><div class="progressbar"><i style="width:'+state.done.length/48*100+'%"></i></div><button class="pass-link" data-action="passport">查看旅行印章<span>'+earned()+' / 12 '+icon('next',12)+'</span></button></section>'}
+function passport(){return '<section class="passport"><div class="passport-band">'+icon('bag',18)+'<h2>旅行护照</h2><small>旅のパスポート</small></div><div class="pass-inner"><div><span class="micro">已完成课程</span><div class="pass-count">'+pad(ShortCourses.completed(state))+'<em> / 96 课</em></div></div>'+seal(unit(),true)+'</div><div class="progressbar"><i style="width:'+ShortCourses.completed(state)/96*100+'%"></i></div><button class="pass-link" data-action="passport">查看旅行印章<span>'+earned()+' / 12 '+icon('next',12)+'</span></button></section>'}
 function refreshWordReviewPin(){
  const pin=document.querySelector('.word-due-pin');if(!pin||!window.wordMemory)return;
  const count=wordMemory.due().length;
  pin.hidden=!count;pin.textContent='今日复习 · '+Math.min(3,count)+' 词';
 }
 function renderStory(){
- const l=lesson(),n=unit(),p=progress(),c=chapter();
+ const l=lesson(),n=unit(),p=progress(),c=chapter(),short=ShortCourses.current(state);
  document.body.classList.add('immersive');
  const due=window.rivalDueCount?.()||0;
  const ultra=l.id===1&&matchMedia('(min-aspect-ratio: 21/10)').matches;
  const spot=ultra?[39.7,39]:(window.NPC_SPOTS?.[l.id]||[l.id===1?40:50,l.id===1?46:40]);
  const imagePath=l.id===1?(ultra?'assets/kyoto.webp':'assets/kyoto-wide.webp'):'assets/scene-'+l.id+'.webp';
  main.innerHTML='<div class="world" id="world"><div class="world-plane" id="world-plane"><img class="world-art" alt="'+E(l.place+'的手绘场景')+'" src="'+imagePath+'" draggable="false"><button class="world-person" data-action="npc" style="--person-x:'+spot[0]+'%;--person-y:'+spot[1]+'%" aria-label="和'+E(l.speaker)+'交谈"><span>···</span>'+E(l.speaker)+'</button></div><div class="world-shade"></div></div>'+
- '<div class="world-top"><button class="world-title" data-action="course-plan" aria-label="查看本课学习计划"><span class="world-kicker"><i></i> CHAPTER '+pad(n)+'　/　'+E(c[0])+'篇</span><h1>'+E(l.title)+'</h1><span class="world-place">'+icon('pin',13)+E(l.place)+'<i></i>第 '+pad(l.id)+' 课</span></button><button class="hud-small word-due-pin" data-action="word-review" hidden></button></div>'+
+ '<div class="world-top"><button class="world-title" data-action="course-plan" aria-label="查看本课学习计划"><span class="world-kicker"><i></i> CHAPTER '+pad(n)+'　/　'+E(c[0])+'篇</span><h1>'+E(SHORT_STORIES[short].title)+'</h1><span class="world-place">'+icon('pin',13)+E(l.place)+'<i></i>第 '+pad(short)+' / 96 课</span></button><button class="hud-small word-due-pin" data-action="word-review" hidden></button></div>'+
  '<div class="world-side"><button class="rival-pin" data-action="rival"><img src="assets/rival-tanuki.webp" alt=""><span>反派复习'+(due?' · '+due:'')+'</span></button></div>'+
- '<div class="world-dock"><div class="world-shortcuts">'+btn('travel-open',Immersion.pair('上街找人','町を歩く',2),'hud-small','compass')+btn('journey-enter','故事委托','hud-small','flag')+btn('course-plan','学习顺序','hud-small','flag')+btn('vocab-study','学单词','hud-small','book')+btn('lesson-notes','语法笔记','hud-small','pen')+btn('look','观景','hud-small','sun')+'</div><article id="stage-content" class="world-dialog" aria-label="故事对白与挑战"></article></div>'+
+ '<div class="world-dock"><div class="world-shortcuts">'+btn('travel-open',Immersion.pair('上街找人','町を歩く',2),'hud-small','compass')+'<span id="branch-link">'+btn('journey-enter','故事委托','hud-small','flag')+'</span>'+btn('course-plan','学习顺序','hud-small','flag')+btn('vocab-study','学单词','hud-small','book')+btn('lesson-notes','语法笔记','hud-small','pen')+btn('look','观景','hud-small','sun')+'</div><article id="stage-content" class="world-dialog" aria-label="故事对白与挑战"></article></div>'+
  '<div class="view-tools">'+btn('look','返回对话','hud-small','back')+btn('native-full','切换全屏','hud-small','map')+'</div>';
  renderStage();if(!document.querySelector('#world-plane').dataset.panReady)installPan(spot[0]);
 }
@@ -220,6 +153,10 @@ function renderStage(){
    image.alt=LESSONS[artId-1].place;const person=plane.querySelector('.world-person');
    person.style.setProperty('--person-x',spot[0]+'%');person.style.setProperty('--person-y',spot[1]+'%');installPan(spot[0]);
  }
+ const branch=document.querySelector('#branch-link'),sideQuest=window.StoryJourney?.active(),extra=window.LessonCourse&&!LessonCourse.showing();
+ if(branch)branch.innerHTML=sideQuest||extra?btn('course-resume','回到短课','hud-small','back'):btn('journey-enter','故事委托','hud-small','flag');
+ const heading=document.querySelector('.world-title h1');
+ if(heading)heading.textContent=sideQuest?STORY_CHAPTERS[state.lesson].title:extra?l.title:SHORT_STORIES[ShortCourses.current(state)].title;
  if(window.StoryJourney?.render(el))return;
  if(window.LessonCourse?.render(el))return;
  if(window.WordTrail?.render(el))return;
@@ -263,11 +200,31 @@ function quizHTML(){
 }
 function changePhase(phase){progress().phase=phase;save();resetResponse();renderStory()}
 function speakTo(target,onDone,play=jp=>playText(jp),onBack){openModal('口语练习','<div id="recorder"></div>');recordLocation=true;mountSpeaking(document.querySelector('#recorder'),{target,play,stopAudio,onDone:method=>{closeModal();onDone(method)},onCancel:()=>{closeModal();onBack?.()}})}
-function completeLesson(method){const l=lesson(),first=!state.done.includes(l.id);progress().method=method;if(first)state.done.push(l.id);changePhase('complete');if(first&&chapterDone(unit()))notify('本章四课已完成，新的旅行印章已收入护照。');window.rivalAfterLesson?.(l.id,first)}
+function completeLesson(method){const l=lesson(),first=!state.done.includes(l.id);progress().method=method;if(first)state.done.push(l.id);changePhase('complete');if(first&&chapterDone(unit()))notify('这一站的故事任务完成了。');window.rivalAfterLesson?.(l.id,first)}
 function renderRoute(){
- main.innerHTML='<section class="page-title"><div class="kicker"><span class="dash"></span> TRAVEL MAP</div><h1>旅程地图</h1><p>沿着十二个章节收集声音。每一站的四个任务都可以单独进入。</p></section><div class="route-grid">'+CHAPTERS.map((c,j)=>'<article class="route-card"><div class="route-image" style="background-image:url('+chapterImage(j+1)+')"><span>CH. '+pad(j+1)+'</span></div><div class="route-copy"><small>'+E(c[0])+' · '+(j<6?'初级上':'初级下')+'</small><h2>'+E(c[1])+'</h2><div class="route-lessons">'+lessons.filter(l=>Math.ceil(l.id/4)===j+1).map(l=>btn('go-lesson','<span>'+pad(l.id)+'</span>'+E(l.title)+(state.done.includes(l.id)?icon('check',14):icon('next',13)),'route-row','','data-value="'+l.id+'"')).join('')+'</div>'+btn('reading','单元读解','text-button','book','data-value="'+(j+1)+'"')+'</div></article>').join('')+'</div>'
+ const S=ShortCourses,book=S.upgrade(state),here=S.current(state);
+ const list=CHAPTERS.map((c,j)=>{
+   const start=j*8+1;
+   const rows=Array.from({length:8},(_,i)=>{
+     const k=start+i,s=SHORT_STORIES[k],r=book.lessons[k],done=book.finished[k];
+     const progress=done?'已完成':r?.started?'继续':'';
+     return btn('course-select','<span>'+pad(k)+'</span><b>'+E(s.title)+'</b>'+(progress?'<small>'+progress+'</small>':'')+icon(done?'check':'next',14),'route-row'+(k===here?' here':''),'','data-value="'+k+'"'+(k===here?' aria-current="step"':''));
+   }).join('');
+   return '<article class="route-card" id="region-'+(j+1)+'"><div class="route-image" style="background-image:url('+chapterImage(j+1)+')"><span>CH. '+pad(j+1)+'　'+S.completed(state,j+1)+' / 8</span></div><div class="route-copy"><small>'+E(c[0])+' · '+(j<6?'初级上':'初级下')+' · 教材第 '+(j*4+1)+'–'+(j*4+4)+' 课</small><h2>'+E(c[1])+'</h2><div class="route-lessons">'+rows+'</div>'+btn('reading','单元读解','text-button','book','data-value="'+(j+1)+'"')+'</div></article>';
+ }).join('');
+ const resume=book.finished[here]?(Array.from({length:96},(_,i)=>(i+here)%96+1).find(k=>!book.finished[k])||here):here;
+ main.innerHTML='<section class="page-title short-atlas"><div class="kicker"><span class="dash"></span> TRAVEL MAP</div><h1>旅程地图</h1><p>已完成 '+S.completed(state)+' / 96 课 · 48 站，每站两节短课。随时换课，进度会各自保留。</p>'+
+ '<div class="map-jump">'+btn('course-select','第 '+pad(resume)+' 课 · '+E(SHORT_STORIES[resume].title),'btn primary-btn','play','data-value="'+resume+'"')+
+ '<label>跳到章节<select id="map-chapter" aria-label="跳到章节"><option value="">十二章</option>'+CHAPTERS.map((c,j)=>'<option value="'+(j+1)+'">'+pad(j+1)+'　'+E(c[1])+' ['+pad(j*8+1)+'–'+pad(j*8+8)+']</option>').join('')+'</select></label></div></section><div class="route-grid">'+list+'</div>';
+ document.getElementById('map-chapter').onchange=e=>{if(e.target.value)document.getElementById('region-'+e.target.value)?.scrollIntoView({block:'start'});e.target.value='';};
 }
-function openPassport(){openModal('旅行护照','<div class="kicker">TRAVEL PASSPORT</div><h2>我的旅行印章</h2><p>每完成一章的四个任务，就能把当地的声音印章盖在这里。</p><div class="stamp-grid">'+CHAPTERS.map((c,i)=>'<button class="stamp-cell '+(chapterDone(i+1)?'earned':'locked')+'" data-action="go-lesson" data-value="'+([1,2,3,4].map(k=>i*4+k).find(k=>!state.done.includes(k))||i*4+1)+'">'+seal(i+1,true)+'<b>'+E(c[1])+'</b><small>'+[1,2,3,4].filter(k=>state.done.includes(i*4+k)).length+' / 4 课</small></button>').join('')+'</div>')}
+function openPassport(){
+ const S=ShortCourses,book=S.upgrade(state);
+ openModal('旅行护照','<div class="kicker">TRAVEL PASSPORT</div><h2>我的旅行印章</h2><p>完成了 '+S.completed(state)+' / 96 课。每章八节短课，学完盖一枚章。点印章可回到该章第一节未完成的课。</p><div class="stamp-grid">'+CHAPTERS.map((c,i)=>{
+   const next=Array.from({length:8},(_,j)=>i*8+j+1).find(k=>!book.finished[k])||i*8+1;
+   return '<button class="stamp-cell '+(chapterDone(i+1)?'earned':'locked')+'" data-action="course-select" data-value="'+next+'">'+seal(i+1,true)+'<b>'+E(c[1])+'</b><small>'+S.completed(state,i+1)+' / 8 课</small></button>';
+ }).join('')+'</div>');
+}
 function handleStory(action,value){
  if(action==='oral-free'){OralCoach.free(state.lesson);return true;}
  if(action.startsWith('travel-')){TravelWorld.handle(action.slice(7),value);return true;}
@@ -284,7 +241,9 @@ function handleStory(action,value){
  if(action.startsWith('trail-')){WordTrail.handle(action.slice(6),value);return true;}
  const l=lesson(),p=progress();
  switch(action){
- case 'story':case 'journal':case 'route':openPage(action);break;
+ case 'story':openPage((state.adventure==='walk'||state.travelMap?.open)?'walk':'story');break;
+ case 'journal':case 'route':openPage(action);break;
+ case 'map-chapter':document.getElementById('region-'+value)?.scrollIntoView({block:'start'});break;
  case 'close':closeModal();break;
  case 'language':Immersion.languagePanel();break;
  case 'language-mode':Immersion.mode(value);break;
@@ -302,7 +261,7 @@ function handleStory(action,value){
  case 'gloss-audio':playText(lineEntries()[+value][1],1,l.id);break;
  case 'gloss-store':{const entry=lineEntries()[+value];window.addVocabEntry(entry,l.id);const button=body.querySelector('[data-action="gloss-store"][data-value="'+value+'"]');if(button){button.textContent='已加入生词本';button.disabled=true}break}
  case 'gloss-full':playText(currentTurn()[1]);break;
- case 'about-game':openModal('关于言葉旅帖','<h2>课程与素材来源</h2><p>课程按新版《标准日本语》第二版初级上下册的十二个单元、四十八课编排，配有原创故事、读解与自测。点词解读、词卡和反派复习用于反复练习。</p><p><a href="https://www.mitsumura-tosho.co.jp/shoseki/nihongo/s" target="_blank" rel="noopener">光村图书 · 教材说明</a></p><p>逐课教材词目参考 smartsl/biaori 的初级索引，并校订了部分读音和释义。</p><p><a href="https://github.com/smartsl/biaori" target="_blank" rel="noopener">词表项目</a> · <a href="content/wordlist-LICENSE.txt" target="_blank" rel="noopener">MIT 许可证</a></p><p>玩法参考旅行学习游戏 Wagotabi 和开源练习平台 KanaDojo，游戏采用原创人物与插画，台词配本地合成日语音频。</p><p><a href="https://www.wagotabi.com/" target="_blank" rel="noopener">Wagotabi</a> · <a href="https://github.com/lingdojo/kana-dojo" target="_blank" rel="noopener">KanaDojo</a></p>');break;
+ case 'about-game':openModal('关于言葉旅帖','<h2>课程与素材来源</h2><p>课程按新版《标准日本语》第二版初级上下册的十二个单元、四十八课编排为 96 节短课，配有原创故事、读解与自测。点词解读、词卡和反派复习用于反复练习。</p><p><a href="https://www.mitsumura-tosho.co.jp/shoseki/nihongo/s" target="_blank" rel="noopener">光村图书 · 教材说明</a></p><p>逐课教材词目参考 smartsl/biaori 的初级索引，并校订了部分读音和释义。</p><p><a href="https://github.com/smartsl/biaori" target="_blank" rel="noopener">词表项目</a> · <a href="content/wordlist-LICENSE.txt" target="_blank" rel="noopener">MIT 许可证</a></p><p>玩法参考旅行学习游戏 Wagotabi 和开源练习平台 KanaDojo，游戏采用原创人物与插画，台词配本地合成日语音频。</p><p><a href="https://www.wagotabi.com/" target="_blank" rel="noopener">Wagotabi</a> · <a href="https://github.com/lingdojo/kana-dojo" target="_blank" rel="noopener">KanaDojo</a></p>');break;
  case 'quest':showQuest();break;
  case 'rival':window.openRival?.();break;
  case 'look':toggleLook();break;

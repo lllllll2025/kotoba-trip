@@ -13,7 +13,7 @@ window.CourseVocab=(()=>{
     const out=[spelling];
     if(pos==='い形容词'&&spelling.endsWith('い')&&!['いい','よい'].includes(head)){
       const stem=spelling.slice(0,-1);
-      return [...out,...['かった','くない','くなかった','くて'].map(end=>stem+end)];
+      return [...out,...['かった','くない','くなかった','くて','ければ'].map(end=>stem+end)];
     }
     if(!['一类动词','二类动词','三类动词','动 2'].includes(pos)||!spelling.endsWith('ます'))return out;
     const base=spelling.slice(0,-2);
@@ -152,6 +152,15 @@ window.CourseVocab=(()=>{
       const end=at+surface.length;
       if(matches.some(m=>m.start<end&&m.start+m.surface.length>at))return;
       matches.push({word:w.slice(0,3),id,bank,surface,start:at});
+    }
+    // In a short lesson the three taught readings take precedence over the
+    // browser's word boundaries, which split some compounds and verb endings.
+    if(seg.n&&seg.words){
+      for(const w of seg.words){
+        const spellings=forms(w[0],w[3],w[0]),readings=forms(w[1],w[3],w[0]);
+        const idx=spellings.findIndex((v,k)=>text.includes(v)&&readings[k]&&reading.includes(kana(readings[k])));
+        if(idx!==-1)take(w,seg.id,'words',spellings[idx],text.indexOf(spellings[idx]));
+      }
     }
     if(turn.term)take(turn.term,turn.termId||seg.id,'words',turn.surface,text.indexOf(turn.surface));
     const back=seg.unit?.back;

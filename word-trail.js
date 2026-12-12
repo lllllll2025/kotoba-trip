@@ -58,7 +58,7 @@ window.WordTrail = (() => {
   }
   function plan(){
     const p=path(),l=lesson(),due=wordMemory.due().length;
-    openModal('本课学习计划','<div class="trail-plan"><span class="vt-meta">第 '+pad(l.id)+' 课 · '+E(l.place)+'</span><h2>'+E(l.title)+'</h2>'+
+    openModal('本课学习计划','<div class="trail-plan"><span class="vt-meta">教材第 '+pad(l.id)+' 课 · '+E(l.place)+'</span><h2>'+E(l.title)+'</h2>'+
       '<p>挑一件事做。每个委托只带三个词，做到哪里都会保存。</p><div class="trail-list">'+
       tasks().map((t,i)=>{
         const m=p.missions[i],label=m?.step==='done'?'再玩一次':m?'接着学':'开始委托';
@@ -73,7 +73,7 @@ window.WordTrail = (() => {
     if(!showing())return false;
     if(!active()){
       const index=Math.max(0,next()),t=tasks()[index];
-      el.innerHTML=wrap(badge('词汇委托')+'<span>'+E(lesson().speaker)+' · 第 '+pad(state.lesson)+' 课</span>',t.title,
+      el.innerHTML=wrap(badge('词汇委托')+'<span>'+E(lesson().speaker)+' · 教材第 '+pad(state.lesson)+' 课</span>',t.title,
         '<p class="trail-intro">这次只带三个词去和'+E(lesson().speaker)+'交谈。</p><div class="trail-tokens">'+
         t.turns.map(({word:w})=>'<span lang="ja">'+E(w[0])+'</span>').join('')+'</div>'+
         footer(action('start','开始小委托','btn primary-btn','',index)+action('main','先听主线对话','text-button','play')));

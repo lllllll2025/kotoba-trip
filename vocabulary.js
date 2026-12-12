@@ -6,7 +6,7 @@
   const sound=s=>reading(s).replaceAll('ぢ','じ').replaceAll('づ','ず').replaceAll('を','お').replaceAll('おう','おお').replaceAll('えい','ええ');
   const validTuple=w=>Array.isArray(w)&&w.length>=3&&w.slice(0,3).every(t=>typeof t==='string'&&t.trim());
   const size=3,pageSize=12;
-  const labels={all:'本课全部',scene:'剧情词',text:'教材词',saved:'生词本',weak:'还不熟',known:'已掌握'};
+  const labels={short:'本节词包',all:'本站全部',scene:'剧情词',text:'教材词',saved:'生词本',weak:'还不熟',known:'已掌握'};
   const statuses={new:'新词',seen:'已看过',learning:'练习中',review:'待巩固',weak:'还不熟',known:'已掌握'};
   const mix=list=>{
     const copy=list.slice();
@@ -20,6 +20,14 @@
     if(!state.vocabLearning||state.vocabLearning.version!==1)state.vocabLearning={version:1,records:{},sessions:{},covered:{}};
     if(!migrated){
       migrated=true;
+      if(!state.vocabLearning.importedSeen){
+        for(const [key,it] of Object.entries(state.immersion?.learned||{})){
+          if(!validTuple(it.w)||state.vocabLearning.records[key]?.status&&state.vocabLearning.records[key].status!=='new')continue;
+          const r=state.vocabLearning.records[key]||={w:it.w.slice(0,3),id:it.id,saved:false,errors:0};
+          r.status='seen';r.views=Math.max(r.views||0,1);SpacedWords.migrate(r);
+        }
+        state.vocabLearning.importedSeen=true;
+      }
       if(!state.vocabLearning.spaced){
         for(const record of Object.values(state.vocabLearning.records))SpacedWords.migrate(record);
         state.vocabLearning.spaced=1;save();
@@ -61,6 +69,13 @@
     if(!all[entry.key])all[entry.key]={w:entry.w.slice(),id:entry.id,status:'new',saved:false,views:0,errors:0};
     return all[entry.key];
   }
+  function seen(raw,id){
+    if(!validTuple(raw))return;
+    const r=note({key:identify(raw),w:raw.slice(0,3),id});
+    if(r.status==='new')r.status='seen';
+    if(r.status==='seen')SpacedWords.migrate(r);
+    r.views=(r.views||0)+1;
+  }
   function grade(raw,id,correct){
     if(!validTuple(raw))return;
     const r=note({key:identify(raw),w:raw.slice(0,3),id});
@@ -71,7 +86,7 @@
       .map(([key,r])=>({key,id:r.id,w:r.w,due:r.review.due,level:r.review.level,practiced:r.review.practiced||0}))
       .sort((a,b)=>a.due-b.due||a.practiced-b.practiced||a.key.localeCompare(b.key));
   }
-  window.wordMemory={grade,identify,entryFor,scheduled,
+  window.wordMemory={seen,grade,identify,entryFor,scheduled,
     due:()=>scheduled().filter(e=>e.due<=SpacedWords.calendarDay()),
     status:raw=>data().records[identify(raw)]?.status||'new'};
   function add(raw,id) {
@@ -81,9 +96,10 @@
     r.saved=true;save();notify(added?'已把「'+w[0]+'」加入生词本。':'「'+w[0]+'」已经在生词本里。');
     return added;
   }
-  const isLocal=()=>['all','scene','text'].includes(scope);
-  const slot=()=>isLocal()?'lesson-'+lessonId+'-'+scope:'personal-'+scope;
+  const isLocal=()=>['short','all','scene','text'].includes(scope);
+  const slot=()=>scope==='short'?'unit-'+ShortCourses.current(state,lessonId):isLocal()?'lesson-'+lessonId+'-'+scope:'personal-'+scope;
   function entries(){
+    if(scope==='short')return ShortCourses.pack(ShortCourses.current(state,lessonId)).map(w=>({w:w.slice(0,3),key:identify(w),id:lessonId}));
     if(isLocal())return source().perLesson.get(lessonId)?.[scope]||[];
     return Object.entries(data().records).filter(([,r])=>scope==='saved'?r.saved:r.status===scope)
       .map(([key,r])=>({key,w:r.w,id:r.id})).filter(e=>validTuple(e.w));
@@ -112,7 +128,7 @@
     if(!list.length)return '';
     const rows=list.slice(pageNo*pageSize,(pageNo+1)*pageSize).map(e=>{
       const r=data().records[e.key],tag=statuses[stateOf(e.key)],token=encodeURIComponent(e.key),practice=window.OralCoach?.status(e.w,e.id);
-      return '<article class="vt-row"><span class="vt-row-word"><small lang="ja">'+E(e.w[1])+'</small><b lang="ja">'+E(e.w[0])+'</b></span><span class="vt-gloss">'+E(e.w[2])+'<small>第 '+pad(e.id)+' 课 · '+tag+(practice?.used?' · 已说过 '+practice.used+' 种情境':'')+'</small></span><div>'+
+      return '<article class="vt-row"><span class="vt-row-word"><small lang="ja">'+E(e.w[1])+'</small><b lang="ja">'+E(e.w[0])+'</b></span><span class="vt-gloss">'+E(e.w[2])+'<small>教材第 '+pad(e.id)+' 课 · '+tag+(practice?.used?' · 已说过 '+practice.used+' 种情境':'')+'</small></span><div>'+
         (practice?button('oral-word','练一句',token,'vt-mini'):'')+
         button('play-word',icon('volume',16)+'<span>听</span>',token,'vt-mini','aria-label="播放 '+E(e.w[0])+'"')+
         button(r?.saved?'remove':'add',r?.saved?'移出生词本':'加入生词本',token,'vt-mini')+'</div></article>';
@@ -123,19 +139,19 @@
     const l=window.LESSONS.find(l=>l.id===lessonId),arr=entries(),remaining=pool();
     const current=data().sessions[slot()],unfinished=current&&current.phase!=='done';
     const known=arr.filter(e=>stateOf(e.key)==='known').length,weak=arr.filter(e=>stateOf(e.key)==='weak').length;
-    const groupTabs='<div class="vt-tabs" aria-label="选择本课词汇范围">'+['all','scene','text'].map(tab).join('')+'</div>';
+    const groupTabs='<div class="vt-tabs" aria-label="选择本课词汇范围">'+['short','text','scene','all'].map(tab).join('')+'</div>';
     const personalTabs='<div class="vt-tabs vt-personal" aria-label="个人词汇分类">'+['saved','weak','known'].map(tab).join('')+'</div>';
     const encountered=arr.filter(e=>stateOf(e.key)!=='new').length;
-    const name=isLocal()?'学本课单词':labels[scope];
+    const name=scope==='short'?'本节词包':isLocal()?'本站单词':labels[scope];
     let empty='还没有收藏。遇到陌生的词时，在句子词解或这里的词表点「加入生词本」。';
     if(scope==='weak')empty='目前没有标为「还不熟」的词。学习中标记不熟或听辨答错的词会出现在这里。';
     if(scope==='known')empty='第一次能主动想起后，隔天到期再答对两次，词语就会出现在这里。';
     const deck=unfinished?button('resume','继续这组词','','btn primary-btn'):remaining.length?
       button('start','开始学 '+Math.min(size,remaining.length)+' 个词','','btn primary-btn'):arr.length?
       button('reset-cycle','再复习一轮','','btn primary-btn'):'';
-    mount('词汇学习',heading(isLocal()?'第 '+pad(lessonId)+' 课 · '+l.title:'跨课复习',name)+btn('word-review','今日复习 · '+wordMemory.due().length,'btn compact','repeat')+groupTabs+personalTabs+
-      '<div class="vt-summary"><div><strong>'+(isLocal()?'每次 <em>3</em> <small>词</small>':arr.length+' <small>个词</small>')+'</strong><p>'+(isLocal()?'本课已接触 '+encountered+' / '+arr.length+' · ':'')+'已掌握 '+known+' · 还不熟 '+weak+'</p></div>'+deck+'</div>'+
-      (arr.length?'<p class="vt-guide">每次先认识三个新词，再听声音选意思，最后试着从中文想起日语。</p>':'<p class="vt-empty">'+E(empty)+'</p>')+
+    mount('词汇学习',heading(scope==='short'?'第 '+pad(ShortCourses.current(state,lessonId))+' 课 · '+SHORT_STORIES[ShortCourses.current(state,lessonId)].title:isLocal()?'教材第 '+pad(lessonId)+' 课 · '+l.title:'跨课复习',name)+btn('word-review','今日复习 · '+wordMemory.due().length,'btn compact','repeat')+groupTabs+personalTabs+
+      '<div class="vt-summary"><div><strong>'+(isLocal()?'每次 <em>3</em> <small>词</small>':arr.length+' <small>个词</small>')+'</strong><p>'+(isLocal()?'已接触 '+encountered+' / '+arr.length+' · ':'')+'已掌握 '+known+' · 还不熟 '+weak+'</p></div>'+deck+'</div>'+
+      (arr.length?'<p class="vt-guide">每次最多三个词，练听辨、开口和回想。可以随时回短课，学过的词会记下来。</p>':'<p class="vt-empty">'+E(empty)+'</p>')+
       (arr.length?button('list',listOpen?'收起词表':'打开词表（'+arr.length+'）','','text-button'): '')+(listOpen?wordList(arr):''));
   }
   function begin(){
@@ -163,7 +179,7 @@
       '<label class="vt-prompt" for="vt-recall">这个词是什么意思？</label><input id="vt-recall" type="text" autocomplete="off" placeholder="默想，或写下你的猜测（可选）" maxlength="120"><div class="vt-actions">'+button('flip','翻卡看词义','','btn primary-btn')+'</div>';
     mount('学习词卡',heading(repeated?'不熟词再相遇':'学词卡',first?'认识这个新词':'先听一遍，想想词义')+
       '<div class="vt-progress"><span>本组 '+s.group.length+' 词</span><span>'+Object.keys(s.claims).length+' 个已核对</span></div>'+
-      '<article class="vt-flash"><span class="vt-meta">第 '+pad(e.id)+' 课</span><p class="vt-reading" lang="ja">'+E(e.w[1])+'</p><h3 lang="ja">'+E(e.w[0])+'</h3>'+
+      '<article class="vt-flash"><span class="vt-meta">教材第 '+pad(e.id)+' 课</span><p class="vt-reading" lang="ja">'+E(e.w[1])+'</p><h3 lang="ja">'+E(e.w[0])+'</h3>'+
       button('card-sound',icon('volume',16)+' 重听日语','','audio-btn')+(r?.saved?'<span class="vt-saved">已收入生词本</span>':'')+'</article>'+focus+'<div class="vt-back">'+stageBack()+'</div>');
     if(auto&&state.auto)playText(e.w[1],1,e.id);
     const inp=body.querySelector('#vt-recall');if(inp)inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!ev.isComposing){ev.preventDefault();flip();}});
