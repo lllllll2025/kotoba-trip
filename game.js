@@ -101,6 +101,9 @@ function installPan(anchorX){
  const world=document.querySelector('#world'),plane=document.querySelector('#world-plane'),img=plane.querySelector('img');
  if(page!=='story')return;
  plane.dataset.panReady='1';sceneFocus=anchorX/100;
+ // A partially decoded WebP can otherwise show the new roof above the
+ // previous street. Keep a single backdrop until the chosen art is complete.
+ img.style.visibility='hidden';
  img.onerror=()=>{
    if(!img.isConnected)return;
    const failed=img.src;
@@ -146,7 +149,12 @@ function installPan(anchorX){
   tag.style.top=(Math.min(dock.top-7,y)-top)+'px';
  };
  frameScene=()=>{manual=false;fit();};
- fit();img.onload=fit;
+ const revealScene=()=>{
+   if(!plane.isConnected||!img.complete||!img.naturalWidth)return;
+   fit();img.style.visibility='visible';
+ };
+ img.onload=revealScene;
+ if(img.complete&&img.naturalWidth)revealScene();else fit();
  worldObserver?.disconnect();
  worldObserver=new ResizeObserver(fit);worldObserver.observe(world);worldObserver.observe(document.querySelector('.world-dock'));worldObserver.observe(document.querySelector('.world-top'));
  let down=null;
