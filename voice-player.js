@@ -40,12 +40,41 @@ const dialogueVoices=(()=>{
   async function retrieve(bank,start,duration,signal){
     const {left,right,at}=bytesFor(bank,start,duration),embedded=window.START_VOICES?.[bank+'@'+start];
     if(embedded)return fromBytes(Uint8Array.from(atob(embedded),ch=>ch.charCodeAt(0)),at);
-    const response=await fetch(url(bank),{headers:{Range:'bytes='+left+'-'+right},signal,priority:'high'});
-    if(!response.ok)throw Error('No recording');
-    const bytes=new Uint8Array(await response.arrayBuffer());
-    if(response.status===200)return fromBytes(bytes.subarray(left,right+1),at);
-    if(response.status!==206||!response.headers.get('Content-Range')?.startsWith('bytes '+left+'-'))throw Error('Unexpected recording range');
-    return fromBytes(bytes,at);
+    const backup=window.VOICE_BACKUP,size=backup?.size?.[bank];
+    async function read(src,abort,isBackup=false){
+      const response=await fetch(src,{headers:{Range:'bytes='+left+'-'+right},signal:abort,
+        priority:'high',credentials:'omit',referrerPolicy:'no-referrer'});
+      if(!response.ok)throw Error('No recording');
+      const bytes=new Uint8Array(await response.arrayBuffer());
+      const expected=size&&Math.min(size,right+1)-left;
+      if(response.status===200){
+        if(size&&bytes.length!==size)throw Error('Incomplete bank');
+        return fromBytes(bytes.subarray(left,right+1),at);
+      }
+      // Cross-origin Range responses do not always expose Content-Range.
+      // The fallback URL is pinned to the exact file checked at build time.
+      const header=response.headers.get('Content-Range');
+      if(response.status!==206||(header?!header.startsWith('bytes '+left+'-'):!isBackup)
+         ||(size&&bytes.length!==expected))throw Error('Unexpected recording range');
+      return fromBytes(bytes,at);
+    }
+    if(!size||!Promise.any||signal?.aborted)return read(url(bank),signal);
+    const ctrl=new AbortController();
+    const cancel=()=>ctrl.abort();
+    signal?.addEventListener('abort',cancel,{once:true});
+    let timer,go;
+    const wait=new Promise(resolve=>{go=resolve;timer=setTimeout(resolve,navigator.connection?.saveData?2550:950);});
+    const main=read(url(bank),ctrl.signal).catch(err=>{go();throw err;});
+    const alternative=wait.then(()=>{
+      if(ctrl.signal.aborted)throw Error('Already fetched');
+      return read(backup.base+bank+'.mp3',ctrl.signal,true);
+    });
+    try{return await Promise.any([main,alternative]);}
+    finally{
+      clearTimeout(timer);
+      signal?.removeEventListener('abort',cancel);
+      cancel();go();
+    }
   }
   async function slice(bank,start,duration,signal){
     const key=bank+'@'+start;

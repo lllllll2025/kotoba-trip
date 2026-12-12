@@ -43,7 +43,11 @@ window.LessonCourse=(()=>{
       const next=ctx.seg.turns[pos+1]?.sound;
       if(next&&window.warmVoice)warmVoice(next.text,next.bank);
     }
+    if(ctx.kind==='grammar')warmVoice(ctx.seg.prompt.jp,ctx.seg.prompt.sound.bank);
     if(ctx.kind==='write')play(ctx.seg.prompt.sound);
+    if(ctx.kind==='gate'&&ctx.step.test?.phase==='result'&&CourseQuiz.result(ctx.step.test).passed){
+      const start=ctx.seg.turns[0].sound;warmVoice(start.text,start.bank);
+    }
     if(['gate','exam','review'].includes(ctx.kind))CourseQuiz.hear(ctx);
   }
   function forward(){

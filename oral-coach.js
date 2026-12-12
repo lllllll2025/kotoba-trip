@@ -28,6 +28,7 @@ window.OralCoach=(()=>{
   }
   function count(bits){let n=0;while(bits){n+=bits&1;bits>>=1;}return n;}
   function fresh(id,heard=[]){
+    if(!window.TRAVEL_SAMPLES)return null;
     const d=data(),known=d.words;
     const inScene=new Set(heard.map(w=>OralLex.identity(w)));
     const nounTurn=(d.newWords||0)%2===0;

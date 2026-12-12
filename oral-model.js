@@ -33,6 +33,7 @@ window.OralLex=(()=>{
       cache.set(item.key,lessonDialogue);
       return lessonDialogue;
     }
+    if(!window.OralNouns&&window.START_PRACTICE)return window.START_PRACTICE[item.key]||[];
     let rows=window.ORAL_EXTRA_CASES?.[item.w[0]]||[];
     if(rows.length){cache.set(item.key,rows);return rows;}
     if(item.extra){
