@@ -13,10 +13,6 @@ window.LessonCourse=(()=>{
     save();openPage('story');
     if(c.started&&state.auto)hear();
   }
-  function hasPrevious(){
-    const p=state.progress?.[state.lesson],old=state.wordPaths?.[state.lesson];
-    return state.done.includes(state.lesson)||p?.line>0||(p&&p.phase!=='talk')||old?.mainStarted||Number.isInteger(old?.current)||Object.keys(old?.missions||{}).length>0;
-  }
   function context(){
     const c=record(),n=S.current(state),i=c.stage,{id,side}=S.locate(n),short=S.segment(n);
     const chat=!!c.chat;
@@ -34,6 +30,7 @@ window.LessonCourse=(()=>{
     if(!showing()||!record().started)return;
     const ctx=context(),pos=ctx.step.pos||0;
     if(ctx.kind==='words'){
+      if(main.querySelector('.trip-oral'))return;
       play(M.wordAudio(ctx.id,ctx.seg.words[pos]));
       const w=ctx.seg.words[pos+1];
       if(w){const next=M.wordAudio(ctx.id,w);warmVoice(next.text,next.bank);}
@@ -56,25 +53,36 @@ window.LessonCourse=(()=>{
     const first=c.stage===max&&S.finish(state,S.current(state));
     draw(true);
     if(first&&S.completed(state,unit())===8)notify('本章八节短课都完成了，旅行护照里多了一枚印章。');
-    if(first&&state.done.includes(state.lesson))window.rivalAfterLesson?.(state.lesson,true);
+    // The next scene now supplies the follow-up, including earlier vocabulary.
   }
   function enter(){
     closeModal();const c=S.choose(state,S.current(state));c.started=true;draw(true);
   }
   function intro(ctx){
     const s=ctx.short;
-    return shell('第 '+pad(ctx.n)+' / 96 课 · '+lesson().speaker,s.title,
-      '<p class="course-body">'+E(ctx.n===1?'从京都出发，为声音手帖收集问候。':'')+'带上三个词，听懂线索，亲口回应两次。最后给手帖写一句自己的日语。</p>'+
-      '<div class="trail-tokens">'+s.words.map(w=>'<span lang="ja">'+E(w[0])+'</span>').join('')+'</div>'+
-      foot(primary('enter','开始学词'),action('plan','看学习顺序','text-button','flag'),
-        btn('journey-enter','去做故事委托','text-button','compass'),hasPrevious()?action('extra','自由练习','text-button'):''));
+    return shell(lesson().speaker,s.title,
+      '<p class="trip-lead">'+(ctx.n===1?'美咲要给客人分名牌。先听听他们各自的身份。':'先学三个词，等会儿用它们来接话。')+'</p>'+foot(primary('enter','听第一个词')));
+  }
+  function more(links,name='更多'){
+    return links?'<details class="trip-more"><summary>'+name+'</summary><div>'+links+'</div></details>':'';
   }
   function wordCard(ctx){
-    const {id,side,step,seg}=ctx,i=step.pos||0,w=seg.words[i];
-    return shell('第 '+pad(ctx.n)+' 课 · 新词 '+(i+1)+' / 3',seg.title,
-      '<div class="trail-word"><div><p lang="ja"><ruby>'+E(w[0])+'<rt>'+E(w[1])+'</rt></ruby></p><span>'+E(w[2])+'</span></div>'+snd('word-audio','听发音')+'</div>'+
-      '<p class="course-note">先听，再开口用一次。通行测答对 4 / 5 题就能进对话。</p>'+
-      foot(primary('words-next','用这个词说一句'),action('words-quick',i===2?'直接去通行测':'先学下一个词','text-button'),i?action('words-prev','上一个词','text-button'):'',action('word-save',hasVocabEntry(w)?'已加入生词本':'收下这个词','text-button','bookmark')));
+    const {step,seg}=ctx,i=step.pos||0,w=seg.words[i];
+    const tools=action('word-save',hasVocabEntry(w)?'已加入生词本':'加入生词本','text-button','bookmark')+
+      (i?action('words-prev','上一个词','text-button'):'')+action('words-quick',i===2?'直接去听词闯关':'跳过本次跟读','text-button');
+    return '<section class="course-card trip-word"><div class="trip-cue"><b>'+E(seg.title)+'</b><small>新词 '+(i+1)+' / 3</small></div>'+
+      '<div class="trip-term" style="--size:'+Math.max(2,[...w[0]].length)+'"><div><h2 lang="ja"><ruby>'+E(w[0])+'<rt>'+E(w[1])+'</rt></ruby></h2><p>'+E(w[2])+'</p></div>'+snd('word-audio','听发音')+'</div>'+
+      foot(more(tools,'单词工具'),primary('words-next','用这个词说一句'))+'</section>';
+  }
+  const wordSlot=ctx=>'short-'+ctx.n+'-'+(ctx.step.pos||0);
+  function practiceWord(ctx,resume=false){
+    const i=ctx.step.pos||0,w=ctx.seg.words[i],slot=wordSlot(ctx);
+    if(resume&&!OralCoach.saved(slot))return false;
+    const next=()=>{
+      if(S.current(state)!==ctx.n||record().stage!==0)return;
+      if(i===2)forward();else{ctx.step.pos=i+1;draw(true);}
+    };
+    return OralCoach.offerWord(w,ctx.id,next,slot,resume?'resume':'start');
   }
   function wordOld(ctx){
     const b=ctx.seg.unit.back;
@@ -117,72 +125,81 @@ window.LessonCourse=(()=>{
   }
   function talkCard(ctx){
     const {id,seg,side,step}=ctx,i=step.pos||0,t=seg.turns[i],traveler=i%2===1,b=seg.unit.back;
+    const back=ctx.chat?action('leave-chat','回到任务','text-button','back'):'';
+    const who=traveler?Immersion.pair('我','私',2):lesson().speaker;
+    const heading=name=>'<div class="trip-cue course-meta"><b>'+E(name)+'</b><small>'+(ctx.chat?'加练　':'')+(i+1)+' / '+seg.turns.length+'</small></div>';
     if(traveler&&!step.replies?.[i]){
       const draft=dialogueDraft(step,i,t.jp,seg.turns.map(row=>row.jp));
-      return shell((ctx.chat?'加练':'第 '+pad(ctx.n)+' 课')+' · '+(i+1)+' / '+seg.turns.length+' · '+seg.title,Immersion.pair('轮到你回应','あなたの返事',2),
+      return '<section class="course-card trip-reply">'+heading(Immersion.pair('轮到你了','あなたの番です',2))+
         '<p class="response-cue">'+Immersion.mixed(t.zh)+'</p>'+JourneyReply.html(draft,'course-build-')+
-        foot(snd('talk-cue','重听对方的话'),action('talk-prev','上一句','text-button'),ctx.chat?action('leave-chat','先回短课','text-button','back'):''));
+        '<div class="trip-playback">'+action('talk-cue','重听对方','text-button','volume')+back+'</div></section>';
     }
     let citation='';
-    if(b&&(b[2]===i||b[5]===i))citation=action('old','回看'+(b[0]===id?'上一节':'教材第 '+b[0]+' 课')+'的词和句型','text-button','repeat');
+    if(b&&(b[2]===i||b[5]===i))citation=action('old','回看旧句型','text-button','repeat');
     const accent=t.surface||(b&&i===b[5]?b[6]:i===seg.unit.focus[1]?seg.unit.focus[2]:'');
     const jp=state.blind?'':linkedWords(t.jp,CourseVocab.entries(seg,i),accent);
-    return shell((ctx.chat?'加练':'第 '+pad(ctx.n)+' 课')+' · '+(i+1)+' / '+seg.turns.length+' · '+seg.title,traveler?'旅行者 · 我':lesson().speaker,
-      dialogueAnswerNote(step.replies?.[i])+(state.blind?'<p class="blind-hint">'+icon('phones',21)+' 试着只听声音理解这一句</p>':'<p class="trail-jp" lang="ja">'+jp+'</p><p class="course-reading" lang="ja">'+E(t.kana)+'</p>'+
-        (step.translation?'<p class="translation">'+E(t.zh)+'</p>':''))+
-      (!state.blind&&b&&i===b[5]?oldIntro(ctx):'')+'<div class="trail-play">'+snd('talk-audio','重听')+action('talk-slow','0.75×','speed-btn')+action('talk-blind',state.blind?'看字幕':'盲听','text-button')+
-      (!state.blind?action('talk-translation',step.translation?'收起译文':'看译文','text-button'):'')+(traveler?action('talk-record','我来回应','text-button','mic'):'')+'</div>'+
-      foot(primary('talk-next',i===seg.turns.length-1?(ctx.chat?'回到短课':'拆解这段语法'):'继续对话'),i?action('talk-prev','上一句','text-button'):'',
-        !state.blind?action('talk-word','这句词解','text-button','book','all'):'',!state.blind?citation:'',ctx.chat?action('leave-chat','先回短课','text-button','back'):''));
+    const show=step.translation??Immersion.level()===0;
+    const help=action('talk-blind',state.blind?'看字幕':'盲听','text-button')+
+      (traveler?action('talk-record','录音跟读','text-button','mic'):'')+
+      (i?action('talk-prev','上一句','text-button'):'')+
+      (!state.blind?action('talk-word','这句词解','text-button','book','all'):'')+citation;
+    const next=i===seg.turns.length-1?(ctx.chat?'回到任务':'看懂这句话'):traveler?'继续听':'我来回答';
+    return '<section class="course-card trip-talk">'+heading(who)+
+      (step.replies?.[i]?.method==='confirmed'?dialogueAnswerNote(step.replies[i]):'')+
+      (state.blind?'<p class="blind-hint">'+icon('phones',21)+' 听听这句日语</p>':
+        '<p class="trail-jp" lang="ja">'+jp+'</p><p class="course-reading" lang="ja">'+E(t.kana)+'</p>'+
+        (show?'<p class="translation" data-original-zh>'+E(t.zh)+'</p>':''))+
+      (!state.blind&&b&&i===b[5]?oldIntro(ctx):'')+
+      foot(snd('talk-audio','重听'),action('talk-slow','慢速','text-button'),
+        !state.blind?action('talk-translation',show?'收起中文':'看中文','text-button'):'',primary('talk-next',next))+
+      '<div class="trip-opts">'+more(help,'对话工具')+back+'</div></section>';
   }
   function grammarCard(ctx){
     const {seg,step}=ctx,i=step.pos||0,pi=seg.points[i],p=lesson().points[pi],focus=i===0,t=seg.turns[seg.line];
     const sentence=focus?t.jp:p[2],zh=focus?t.zh:p[3];
-    return shell('第 '+pad(ctx.n)+' 课 · '+(focus?'刚刚听到的句型':'补充语法 '+i+' / '+(seg.points.length-1)),p[0],
+    return shell(focus?'刚才的句型':'补充语法 '+i+' / '+(seg.points.length-1),p[0],
       '<p class="course-quote" lang="ja">'+(focus?highlight(sentence,seg.focus):E(sentence))+'</p>'+
       (focus?'<p class="course-reading" lang="ja">'+E(t.kana)+'</p>':'')+
       '<p class="translation">'+E(zh)+'</p><p class="course-body">'+E(focus?seg.note:p[1])+'</p>'+
-      foot(snd('grammar-audio','听例句'),primary('grammar-next','自己造句'),
-        i+1<seg.points.length?action('grammar-more','多学一个语法点','text-button','book'):'',
-        i?action('grammar-prev','上一条','text-button'):'',
-        focus&&seg.long.unit.back?action('old','顺手复习旧句型','text-button','repeat'):''));
-  }
-  function done(ctx){
-    const c=ctx.course,exam=c.steps[5]?.test,r=exam?CourseQuiz.result(exam):null,written=c.steps[4]?.written||c.lastWriting;
-    const next=ctx.n<S.count?ctx.n+1:null;
-    return shell('第 '+pad(ctx.n)+' 课 · 已完成 '+S.completed(state)+' / 96',ctx.short.title,
-      (c.steps[4]?.spokenOnly?'<p class="course-body">已经开口回应了'+E(lesson().speaker)+'。录音不会保存。</p>':written?'<p class="course-quote" lang="ja">'+E(written)+'</p>':'')+
-      '<p class="course-note">'+(r?'课末小测答对 '+r.right+' / '+r.total+' 题。':'已保留旧版通关记录。')+E(reviewSummary())+'</p>'+
-      foot(next?primary('next-lesson','下一课 · '+SHORT_STORIES[next].title):btn('passport','打开旅行护照','btn primary-btn','ticket'),
-        action('chat','再聊八句','btn compact','phones'),action('pack','再学三个词','btn compact','book'),action('my-writing','我的造句','text-button','pen'),
-        action('plan','回看与重练','text-button','book'),btn('word-review','今日复习','text-button','repeat')));
+      foot(snd('grammar-audio','听例句'),primary('grammar-next','自己造句'))+
+        more((i+1<seg.points.length?action('grammar-more','多学一个语法点','text-button','book'):'')+
+        (i?action('grammar-prev','上一条','text-button'):'')+
+        (focus&&seg.long.unit.back?action('old','回顾旧句型','text-button','repeat'):''),'语法补充'));
   }
   function render(el){
     if(!showing())return false;
     const ctx=context();
     if(!ctx.course.started){el.innerHTML=intro(ctx);return true;}
-    const views={words:wordCard,talk:talkCard,grammar:grammarCard,write:CourseWriting.view,done};
+    if(ctx.kind==='words'&&practiceWord(ctx,true))return true;
+    if(ctx.kind==='done')return TripGuide.render(el);
+    const views={words:wordCard,talk:talkCard,grammar:grammarCard,write:CourseWriting.view};
     el.innerHTML=(views[ctx.kind]||CourseQuiz.view)(ctx);
     const draft=ctx.kind==='talk'&&ctx.step.replyDrafts?.[ctx.step.pos||0];
     if(draft)JourneyReply.bind(el,draft);
     return true;
   }
   function plan(){
-    const c=record(),id=state.lesson,n=S.current(state),s=S.segment(n),book=S.upgrade(state);
+    const c=record(),id=state.lesson,n=S.current(state),s=S.segment(n);
+    const street=state.travelMap?.stations?.[id],onStreet=page==='walk'||(state.adventure==='walk'&&page!=='story');
+    const start=n%2?0:2;
+    const stopped=onStreet&&n%2&&!c.started;
     const index=S.stages.map(([kind,name],i)=>{
-      const past=i<c.stage,now=i===c.stage,step=c.steps[i],desc=past?(step?.best?'已过 · '+step.best+' 分':'已完成'):now?'进行中':'待解锁';
+      const past=i<c.stage,now=i===c.stage&&!stopped,step=c.steps[i],desc=past?(step?.best?'已过 · '+step.best+' 分':'已完成'):now?'进行中':'待解锁';
       const available=past&&(step?.test||!['gate','exam','review'].includes(kind));
       return '<li class="'+(past?'past':now?'now':'locked')+'"><span>'+pad(i+1)+'</span><b>'+E(name)+'</b>'+
-        (available?action('recap','回看','text-button','',i):now?action('resume',c.started?'继续':'开始','btn compact'):'')+
+        (available?action('recap','回看','text-button','',i):'<span></span>')+
         '<small>'+desc+'</small></li>';
     }).join('');
-    openModal('学习顺序','<div class="course-plan"><span class="course-meta">第 '+pad(n)+' / 96 课 · '+E(lesson().place)+'</span><h2>'+E(s.title)+'</h2>'+
-      '<p>这一站有两节短课，对应教材第 '+pad(id)+' 课。每节独立保存。</p>'+
-      '<div class="mini-pair">'+[2*id-1,2*id].map(k=>action('select',pad(k)+'　'+E(SHORT_STORIES[k].title)+(book.finished[k]?' ✓':''),'btn compact'+(k===n?' selected':''),'',k)).join('')+'</div>'+
-      '<section><ol>'+index+'</ol></section>'+
-      foot(c.stage===max?primary('resume','回到小结'):'',c.stage>=2?action('chat',c.longTalk?.pos&&!c.longTalk?.completed?'接着聊八句':'再聊八句','btn compact','phones'):'',
-        action('pack','本节词包 · '+S.pack(n).length+' 词','btn compact','book'),btn('word-review','今日复习','btn compact','repeat'),
-        btn('journey-enter','故事委托','text-button','flag'),action('extra','原版故事与词汇委托','text-button'),
+    const extra=(past,now,name)=>'<li class="'+(past?'past':now?'now':'locked')+'"><span>'+icon(past?'check':now?'play':'clock',15)+'</span><b>'+E(name)+'</b><span></span><small>'+(past?'已完成':now?'进行中':'待解锁')+'</small></li>';
+    const arrival=n%2?extra(c.started,stopped,'街头问候'):'';
+    const scene=c.errand?.scene??state.storyJourneys?.[id]?.reached??start;
+    const scenes=[start,start+1].map((i,j)=>extra(scene>i,c.stage===max&&scene===i,
+      '现场 '+(j+1)+' · '+Immersion.pair(STORY_CHAPTERS[id].scenes[i].place,STORY_CHAPTERS[id].scenes[i].placeJa,2))).join('');
+    const letter=n%2?'':extra(street?.departed,street?.outgoing,'听朋友的口信');
+    const resume=page==='story'||page==='walk'?btn('close','回到当前任务','btn primary-btn'):btn('story','回到当前任务','btn primary-btn');
+    openModal('本课进度','<div class="course-plan trip-plan"><span class="course-meta">第 '+pad(n)+' 课 · '+E(lesson().place)+'</span><h2>'+E(s.title)+'</h2>'+
+      '<section><ol>'+arrival+index+scenes+letter+'</ol></section>'+
+      foot(resume,action('pack','本课词包','text-button','book'),
         c.stage===max?action('again','重练这节，保留印章','text-button','repeat'):'')+'</div>');
   }
   function audioAt(value){
@@ -232,7 +249,13 @@ window.LessonCourse=(()=>{
   function handle(op,value=''){
     if(op==='plan'){plan();return;}
     if(op==='pack'){openVocab('short',state.lesson);return;}
-    if(op==='select'){select(Number(value));return;}
+    if(op==='select'){
+      const n=Number(value);
+      if(S.locate(n)&&n%2&&!S.record(state,n).started){
+        S.choose(state,n);TravelWorld.open();return;
+      }
+      select(n);return;
+    }
     if(op==='my-writing'){writings();return;}
     if(op==='record-saved'){
       const [n,i]=value.split('|').map(Number),c=S.record(state,n);if(!c)return;
@@ -263,7 +286,7 @@ window.LessonCourse=(()=>{
     }
     if(!showing()||!record().started)return;
     const ctx=context(),{kind,step,seg}=ctx,i=step.pos||0;
-    if(op==='next-lesson'&&kind==='done'&&ctx.n<S.count){select(ctx.n+1);return;}
+
     if(op.startsWith('quiz-')&&['gate','exam','review'].includes(kind)){CourseQuiz.handle(op,value,ctx);return;}
     if(op.startsWith('write-')&&kind==='write'){CourseWriting.handle(op,value,ctx);return;}
     if(op==='old'&&['talk','grammar'].includes(kind)&&ctx.short.long.unit.back){openModal('旧词与旧句型',recapOld({...ctx,seg:ctx.short.long}));return;}
@@ -273,7 +296,7 @@ window.LessonCourse=(()=>{
       if(op==='words-next'||op==='words-quick'){
         const w=seg.words[i];Immersion.learn(w,ctx.id);
         const next=()=>{if(i===2)forward();else{step.pos=i+1;draw(true);}};
-        if(op==='words-quick'||!OralCoach.offerWord(w,ctx.id,next,'short-'+ctx.n+'-'+i))next();
+        if(op==='words-quick'||!practiceWord(ctx))next();
       }
       if(op==='words-prev'&&i>0){step.pos=i-1;draw(true);}return;
     }
@@ -294,7 +317,7 @@ window.LessonCourse=(()=>{
       }
       if(op==='talk-prev'&&i>0){step.pos=i-1;draw(true);return;}
       if(op==='talk-blind'){state.blind=!state.blind;draw();return;}
-      if(op==='talk-translation'){step.translation=!step.translation;draw();return;}
+      if(op==='talk-translation'){step.translation=!(step.translation??Immersion.level()===0);draw();return;}
       if(op==='talk-record')speakTo([t.jp,t.kana,t.zh],()=>notify('这一句练好了。'),()=>play(t.sound));
       if(op==='talk-word')showVocabulary(ctx,value||'all');
       if(op==='talk-save'||op==='talk-vocab-audio'){

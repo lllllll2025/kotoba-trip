@@ -144,12 +144,12 @@ window.TravelRecall=(()=>{
     if(slot[0]==='s')log.stops[slot]=true;
     save();
   }
-  function present(lesson,scene,slot,run,back){
+  function present(lesson,scene,slot,run,back,inline=''){
     const {e,crew}=run,c=TRAVEL_CUES[crew],record=run.ref?sample(run.ref):framedRecording(e,crew);
     const surface=record?.surface||e.w[0];
     const cue=(kind)=>playText(c[kind][0],1,{name:'recall',id:'crew',key:kind+crew});
     const original=()=>record.play?record.play():playText(record.jp,1,record.bank);
-    const leave=()=>{closeModal();back?.();};
+    const leave=()=>{if(modal.open)closeModal();back?.();};
     const answerForms=()=>{
       const forms=[surface];if(surface===e.w[0]||fold(surface)===fold(e.w[1]))forms.push(e.w[1]);
       else if(record.kana){
@@ -182,6 +182,28 @@ window.TravelRecall=(()=>{
       const spoken='<div class="reply-exchange"><h3>'+E(label(...c.person))+'</h3><p class="reply-jp" lang="ja">'+E(response[0])+'</p>'+
         (showZh?'<p class="translation">'+Immersion.mixed(response[1])+'</p>':'')+voiced+
         button('translation',showZh?'收起中文':'看中文',showZh?'訳を閉じる':'中国語で確認','text-button')+'</div>';
+      let sheet;
+      if(inline){
+        stopAudio();
+        const board=document.getElementById('stage-content');
+        const headline='<div class="trip-cue"><b>'+E(label(...c.person))+'</b><small>'+E(label('第 '+e.id+' 站的声音','第'+e.id+'駅の声'))+'</small></div>';
+        const options='<div class="course-tiles">'+run.choices.map((v,i)=>'<button type="button" lang="ja" class="course-tile" data-delivery="pick" data-value="'+i+'"'+
+          (run.wrong.includes(v)?' disabled':'')+'>'+E(v)+'</button>').join('')+'</div>';
+        const cloze=E(record.jp).split(E(surface)).join('<b class="word-blank" aria-label="填词处">＿＿</b>');
+        const question='<p class="trail-jp" lang="ja">'+cloze+'</p>'+
+          (showZh?'<p class="translation" data-original-zh>'+E(record.zh)+'</p>':'')+options+
+          (run.missed?'<p role="status" class="course-note">'+E(label('听听原句，再试一次。','元の声を聞いて、もう一度。'))+'</p>':'')+
+          '<div class="course-actions">'+button('original','听原句','元の声','audio-btn')+button('translation',showZh?'收起中文':'看中文',showZh?'訳を閉じる':'中国語','text-button')+'</div>'+
+          '<details class="trip-more"><summary>'+E(label('自己写','自分で書く'))+'</summary><form class="reply-field" data-recall-form>'+
+          '<label>'+E(label('缺少的词','足りない言葉'))+'<input name="reply" lang="ja" autocomplete="off" maxlength="180" value="'+E(run.draft)+'"></label><button class="btn" type="submit">'+E(label('确认','決定'))+'</button></form></details>';
+        const greeting='<p class="trail-jp" lang="ja">'+E(response[0])+'</p>'+
+          (showZh?'<p class="translation">'+Immersion.mixed(response[1])+'</p>':'')+
+          (done?'<p class="course-body" lang="ja">'+E(record.jp)+'</p>':'')+
+          '<div class="course-actions">'+voiced+button('translation',showZh?'收起中文':'看中文',showZh?'訳を閉じる':'中国語','text-button')+
+          (done?button('leave','接着找线索','続きを聞く','btn primary-btn'):button('solve','补上一个词','言葉を補う','btn primary-btn'))+'</div>';
+        board.innerHTML='<section class="course-card travel-recall">'+headline+(done||!run.solve?greeting:question)+'</section>';
+        board.scrollTop=0;sheet=board.querySelector('.travel-recall');
+      }else{
       let content;
       if(done){
         content='<div class="reply-exchange"><p class="reply-jp" lang="ja">'+E(record?.jp||surface)+'</p>'+
@@ -200,15 +222,18 @@ window.TravelRecall=(()=>{
           '<div class="course-actions">'+button('skip','先赶路','先に進む','text-button')+'</div>';
       }
       openModal(label(...c.duty),'<section class="course-plan reply-sheet travel-recall"><small class="course-meta">'+E(label('第 '+e.id+' 站留下的声音','第'+e.id+'駅で出会った言葉'))+'</small><h2>'+E(label(...c.duty))+'</h2><p>'+Immersion.html(...c.scene)+'</p>'+content+'</section>');
-      const sheet=body.querySelector('.travel-recall'),field=sheet.querySelector('input');
+      sheet=body.querySelector('.travel-recall');
+      }
+      const field=sheet.querySelector('input');
       if(field){
         field.oninput=()=>{run.draft=field.value;save();};
         sheet.querySelector('form').onsubmit=event=>{event.preventDefault();check(field.value);};
-        if(focus&&run.draft)field.focus({preventScroll:true});
+        if(focus&&run.draft){const details=field.closest('details');if(details)details.open=true;field.focus({preventScroll:true});}
       }
       sheet.onclick=event=>{
         const target=event.target.closest('[data-delivery]');if(!target)return;
         const op=target.dataset.delivery;
+        if(op==='solve'){run.solve=true;save();render();return;}
         if(op==='pick')check(run.choices[Number(target.dataset.value)]);
         if(op==='ask'||op==='found')cue(op);
         if(op==='translation'){run.showZh=!showZh;save();render();}
@@ -223,7 +248,14 @@ window.TravelRecall=(()=>{
         }
       };
     }
-    render();if(state.auto)cue(run.complete?'found':'ask');
+    render();if(state.auto&&inline!=='restore'&&!run.solve)cue(run.complete?'found':'ask');
+  }
+  function guided(lesson,scene,back,restore=false){
+    const slot='s'+lesson+'-'+scene,log=tracker();
+    if(!log.pending[slot]&&(restore||log.stops[slot]||lesson<2))return false;
+    const run=start(lesson,scene,slot);if(!run)return false;
+    run.inline=true;save();
+    present(lesson,scene,slot,run,back,restore?'restore':'begin');return true;
   }
   function offer(lesson,scene,back,heard=[]){
     const slot='s'+lesson+'-'+scene,log=tracker();
@@ -246,5 +278,5 @@ window.TravelRecall=(()=>{
     }
     present(lesson,scene,slot,run,back);
   }
-  return {offer,open,sample};
+  return {offer,open,sample,guided};
 })();

@@ -83,12 +83,12 @@ window.OralCoach=(()=>{
     const d=data();
     return d.pending?.owner===owner?d.pending:d.parked?.[owner];
   }
-  function practice(item,back,slot,desiredIndex){
+  function practice(item,back,slot,desiredIndex,inline=''){
     if(!item)return false;
     const rows=OralLex.cases(item);
     if(!rows.length)return false;
     const d=data(),history=d.words[item.key],owner=slot||'manual';
-    const finished=()=>{if(slot)d.stops[slot]=true;delete d.pending;delete d.parked?.[owner];save();closeModal();back?.();};
+    const finished=()=>{if(slot)d.stops[slot]=true;if(d.pending?.owner===owner)delete d.pending;delete d.parked?.[owner];save();if(modal.open)closeModal();back?.();};
     if(d.pending&&d.pending.owner!==owner)(d.parked||={})[d.pending.owner]=d.pending;
     let run=saved(owner);
     if(run){d.pending=run;delete d.parked?.[owner];}
@@ -102,7 +102,39 @@ window.OralCoach=(()=>{
       if(role==='ask'&&state.auto&&window.warmVoice){const answer=OralLex.sound(item,row,'say');warmVoice(answer.text,answer.bank);}
     };
     const html=(zh,ja)=>Immersion.html(zh,ja,2);
+    function guided(){
+      const hasEcho=run.scored&&run.grade!=='again'&&echo;
+      const shown=hasEcho?echo:run.revealed?row.say:row.ask;
+      const label=hasEcho?T('对方接着说','相手の返事'):run.scored?T('记住这句','この文を覚えよう'):
+        run.revealed?T('听示范，跟着说','例を聞いてまねしよう'):T('轮到你接话','返事をしよう');
+      const action=hasEcho?'echo':run.revealed?'model':'question';
+      const sound=button(action,'重听','もう一度','audio-btn','volume');
+      const slow=hasEcho?'':button(run.revealed?'model-slow':'slow','慢速','ゆっくり','text-button');
+      const goal=!run.revealed?'<p class="trip-intent">'+html('试着说','言ってみよう')+'　<span data-original-zh>'+E(row.say[1])+'</span></p>':'';
+      const showMeaning=run.forceTranslation?run.translation:Immersion.level()<2||history.spoken===0;
+      const primary=run.scored?button('leave',slot.endsWith('-2')?'去听词闯关':'下一个词',slot.endsWith('-2')?'聞き取りへ':'次の言葉','btn primary-btn'):
+        run.said?button('independent',run.assisted?'跟读好了':'我说对了',run.assisted?'まねできた':'言えました','btn primary-btn'):
+        button('said',run.revealed?'我跟读好了':'我说好了',run.revealed?'まねできた':'言えました','btn primary-btn','mic');
+      const side=run.scored?'':run.said?button('again','还不熟','もう一度練習したい','text-button'):
+        !run.revealed?button('help','听示范','例を聞く','text-button'):'';
+      const record=!run.said&&!run.scored?button('record','录音回听','録音する','text-button','mic'):'';
+      const hint=Immersion.level()>=2?button('translation',showMeaning?'收起中文':'看中文',showMeaning?'訳を閉じる':'中国語','text-button'):'';
+      const note=run.scored&&run.grade==='again'?'<p class="course-note">'+html('我记下了，下次再练。','また練習しましょう。')+'</p>':'';
+      return '<section class="course-card oral-sheet trip-oral"><div class="trip-cue"><b>'+E(label)+'</b><small>'+storyText(row.scene)+'</small></div>'+
+        '<p class="trail-jp" lang="ja">'+E(shown[0])+'</p>'+
+        (showMeaning?'<p class="translation">'+Immersion.mixed(shown[1])+'</p>':'')+goal+note+
+        '<div class="course-actions">'+sound+slow+side+primary+'</div>'+
+        (record||hint?'<details class="trip-more"><summary>'+E(T('练习工具','練習メニュー'))+'</summary>'+record+hint+
+          (!run.said?button('pass','这次先听','今回は聞くだけ','text-button'):'')+'</details>':'')+'</section>';
+    }
     function show(focus){
+      let sheet;
+      if(inline){
+        stopAudio();
+        if(recordLocation&&modal.open)closeModal();
+        const el=document.getElementById('stage-content');if(!el)return;
+        el.innerHTML=guided();el.scrollTop=0;sheet=el.querySelector('.oral-sheet');
+      }else{
       const first=history.spoken===0,reading=item.w[1],reveal=run.revealed;
       const showWord=first||run.word||reveal;
       const intent=run.forceTranslation?run.translation:Immersion.level()<2||first;
@@ -130,7 +162,8 @@ window.OralCoach=(()=>{
           button('helped','借助提示说了','ヒントで言えた','btn')+button('again','还想再练','もう一度練習したい','text-button')+'</div>';
       openModal(T('开口接话','声に出して返す'),'<section class="oral-sheet">'+header+prompt+term+intentLine+starter+model+closing+actions+
         (!run.scored?'<div class="oral-foot">'+button('pass','先继续故事','先に進む','text-button')+button('translation',intent?'收起中文提示':'看中文意思',intent?'訳を閉じる':'中国語のヒント','text-button')+'</div>':'')+'</section>');
-      const sheet=body.querySelector('.oral-sheet');
+      sheet=body.querySelector('.oral-sheet');
+      }
       sheet.onclick=e=>{
         const op=e.target.closest('[data-oral]')?.dataset.oral;if(!op)return;
         if(op==='pass'||op==='leave'){finished();return;}
@@ -177,12 +210,12 @@ window.OralCoach=(()=>{
       };
       if(focus)sheet.querySelector('[data-oral="'+focus+'"]')?.focus({preventScroll:true});
     }
-    save();show();if(state.auto)voice('ask');return true;
+    save();show();if(state.auto&&inline!=='resume')voice(run.scored&&echo&&run.grade!=='again'?'echo':run.revealed?'say':'ask');return true;
   }
-  function offerWord(w,id,back,slot){
+  function offerWord(w,id,back,slot,inline=''){
     if(slot&&data().stops[slot]&&!saved(slot))return false;
     const pending=slot&&saved(slot)?OralLex.get(saved(slot).key):null;
-    return practice(pending||enroll(w,id),back,slot);
+    return practice(pending||enroll(w,id),back,slot,undefined,inline);
   }
   function offer(id,slot,back,preferOld=true,heard=[]){
     const d=data();
@@ -208,5 +241,5 @@ window.OralCoach=(()=>{
     const item=OralLex.resolve(w,id);
     return item&&OralLex.cases(item).length?{used:count(data().words[item.key]?.contexts||0),total:OralLex.cases(item).length}:null;
   }
-  return {enroll,offerWord,offer,free,status};
+  return {enroll,offerWord,offer,free,status,saved};
 })();

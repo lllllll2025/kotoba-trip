@@ -13,6 +13,10 @@ window.JourneyReply = (() => {
     const units = tokenizer ? Array.from(tokenizer.segment(sentence), part => part.segment)
       : sentence.match(/[\p{Script=Han}々]+|[ァ-ヺー]+|(?:です|ます|ました|ません|ください|ませんか)|[はをがにへとでもの]|[ぁ-ゖ]+?|[\p{L}\p{N}]+/gu) || [];
     const words = units.map(plain).filter(Boolean);
+    // Keep frequent beginner nouns intact, even when a device splits the suffix.
+    for(let i=words.length-1;i>0;i--){
+      if(['旅行者','留学生','大学生','中国人','日本人','会社員','店員','図書館','郵便局'].includes(words[i-1]+words[i]))words.splice(i-1,2,words[i-1]+words[i]);
+    }
     // Keep a beginner's short sentence granular, and a long sentence on one mobile word tray.
     while (words.length > 10) {
       let join = 0;
@@ -44,17 +48,17 @@ window.JourneyReply = (() => {
       btn(prefix+op, E(text), cls, '', 'data-value="'+E(String(value))+'" '+attrs);
     const local = (op, zh, ja, cls, attrs) => b(op, '', label(zh,ja), cls, attrs);
     const tiles = d.mode === 'tiles', speaking=d.mode==='speak';
-    const tabs = '<div class="reply-tabs">'+
+    const tabs = '<details class="reply-modes"><summary>'+E(tiles?label('拼词','並べる'):speaking?label('口答','声で返す'):label('手写','書く'))+'</summary><div class="reply-tabs">'+
       local('tiles','拼词回应','言葉を並べる','reply-tab','aria-pressed="'+tiles+'"')+
       local('write','自己写','自分で書く','reply-tab','aria-pressed="'+(d.mode==='write')+'"')+
-      local('speak','开口回答','声で返す','reply-tab','aria-pressed="'+speaking+'"')+'</div>';
+      local('speak','开口回答','声で返す','reply-tab','aria-pressed="'+speaking+'"')+'</div></details>';
     if(speaking){
       const sample=d.oralSaid?'<div class="reply-sample"><small>'+E(label('对照一下意思','意味を確かめる'))+'</small><p lang="ja">'+E(d.oralModel)+'</p>'+local('listen','听参考读法','例を聞く','audio-btn')+'</div>':'';
       return '<section class="journey-composer">'+tabs+'<p>'+E(label('轮到你了。先试着用日语回应对方。','今度はあなたの番です。日本語で返事をしましょう。'))+'</p>'+sample+'<div class="reply-controls">'+
         (d.oralSaid?local('oral-done','意思说到了，继续','伝えられたので進む','btn primary-btn'):local('oral-said','我说好了，听听答法','言えた。例を聞く','btn primary-btn'))+
         local('oral-record','录下并回听','録音して聞く','btn compact')+local('listen','听一句提示','ヒントを聞く','text-button')+'</div></section>';
     }
-    const blank = '<span class="reply-blank">'+E(label('点下面的词，组成你的回答','下の言葉を選んで返事を作ろう'))+'</span>';
+    const blank = '<span class="reply-blank">'+E(label('按顺序点词','順番に選ぼう'))+'</span>';
     const picked = d.picks.map((key,i) => b('remove',i,d.pool[key],'reply-word picked',
       'lang="ja" aria-label="'+E(label('移除','外す')+' '+d.pool[key])+'"')).join('');
     const tray = '<div class="reply-built" aria-live="polite">'+(picked || blank)+'</div><div class="reply-bank" lang="ja">'+
@@ -67,9 +71,9 @@ window.JourneyReply = (() => {
     const note = feedback ? '<p class="reply-feedback" role="status">'+E(label(...feedback))+'</p>':'';
     const sample = d.sample ? '<div class="reply-sample"><small>'+E(label('一种说法','言い方の例'))+'</small><p lang="ja">'+E(d.sample)+
       '</p>'+(d.reading?'<small lang="ja">'+E(d.reading)+'</small>':'')+'</div>' : '';
-    const end = '<div class="reply-controls">'+local('check','说出这句','この返事をする','btn primary-btn')+
-      (d.feedback==='compare'?local('confirm','意思相符，用我的说法','意味を確かめて自分の返事を使う','btn compact'):'')+
-      local('listen','听提示','声のヒント')+local('sample',d.sample?'收起参考':'看一种说法',d.sample?'例を閉じる':'例を見る')+
+    const end = '<div class="reply-controls">'+local('check','确认回答','この返事をする',d.feedback==='compare'?'text-button':'btn primary-btn')+
+      (d.feedback==='compare'?local('confirm','用我的说法','自分の返事を使う','btn primary-btn'):'')+
+      local('listen','听提示','声のヒント')+local('sample',d.sample?'收起示范':'看示范',d.sample?'例を閉じる':'例を見る')+
       (d.sample?local('record','跟读参考句','例をまねして録音')+local('model','跟着示范继续','例を使って進む'):'')+'</div>';
     return '<section class="journey-composer">'+tabs+(tiles?tray:written)+note+sample+end+'</section>';
   }

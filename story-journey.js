@@ -95,7 +95,9 @@ window.StoryJourney=(()=>{
   ];
   function artId(){
     if(!active())return state.lesson;
-    const place=here()?.place||'';
+    return backdrop(here()?.place||'');
+  }
+  function backdrop(place){
     const choose=settings.find(([pattern])=>pattern.test(place));
     // The Kyoto cafe has a distinct doorway, counter, corridor and garden.
     if(state.lesson<5&&/窗边|吧台|窗台|柜台/.test(place))return 2;
@@ -254,5 +256,5 @@ window.StoryJourney=(()=>{
     if(op==='sound'||op==='slow')play('line',p.line,op==='slow'?.75:1);
     if(op==='shadow')speakTo(s.lines[p.line].slice(1),()=>redraw(),()=>play('line',p.line));
   }
-  return {active,enter,render,handle,hear,artId};
+  return {active,enter,render,handle,hear,artId,backdrop,learnFromReply};
 })();

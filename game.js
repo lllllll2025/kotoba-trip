@@ -62,7 +62,7 @@ function openModal(label,html){if(modal.open)cleanupModal();else stopAudio();doc
 function closeModal(){cleanupModal();if(modal.open)modal.close();refreshWordReviewPin();const tag=document.querySelector('.rival-pin span');if(tag&&window.rivalDueCount){const n=rivalDueCount();tag.textContent='反派复习'+(n?' · '+n:'')}}
 modal.addEventListener('cancel',e=>{e.preventDefault();closeModal()});modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModal()}});
 function resetResponse(){quizResult=null;reveal=false}
-function openPage(p){worldObserver?.disconnect();routeObserver?.disconnect();closeModal();document.body.classList.remove('looking');document.body.classList.remove('travel-street');document.body.classList.toggle('immersive',p==='story'||p==='walk');if(p==='walk'||p==='story'){if(state.travelMap)state.travelMap.open=p==='walk';state.adventure=p;save()}page=p;resetResponse();render();window.scrollTo(0,0)}
+function openPage(p){worldObserver?.disconnect();routeObserver?.disconnect();closeModal();document.body.classList.remove('looking');document.body.classList.remove('travel-street','trip-listening');document.body.classList.toggle('immersive',p==='story'||p==='walk');if(p==='walk'||p==='story'){if(state.travelMap)state.travelMap.open=p==='walk';state.adventure=p;save()}page=p;resetResponse();render();window.scrollTo(0,0)}
 function goLesson(id){
  if(!lessons.some(l=>l.id===id))return;
  LessonCourse.select(ShortCourses.current(state,id));
@@ -82,14 +82,11 @@ function refreshWordReviewPin(){
 function renderStory(){
  const l=lesson(),n=unit(),p=progress(),c=chapter(),short=ShortCourses.current(state);
  document.body.classList.add('immersive');
- const due=window.rivalDueCount?.()||0;
  const ultra=l.id===1&&matchMedia('(min-aspect-ratio: 21/10)').matches;
  const spot=ultra?[39.7,39]:(window.NPC_SPOTS?.[l.id]||[l.id===1?40:50,l.id===1?46:40]);
  const imagePath=l.id===1?(ultra?'assets/kyoto.webp':'assets/kyoto-wide.webp'):'assets/scene-'+l.id+'.webp';
- main.innerHTML='<div class="world" id="world"><div class="world-plane" id="world-plane"><img class="world-art" alt="'+E(l.place+'的手绘场景')+'" src="'+imagePath+'" draggable="false"><button class="world-person" data-action="npc" style="--person-x:'+spot[0]+'%;--person-y:'+spot[1]+'%" aria-label="和'+E(l.speaker)+'交谈"><span>···</span>'+E(l.speaker)+'</button></div><div class="world-shade"></div></div>'+
- '<div class="world-top"><button class="world-title" data-action="course-plan" aria-label="查看本课学习计划"><span class="world-kicker"><i></i> CHAPTER '+pad(n)+'　/　'+E(c[0])+'篇</span><h1>'+E(SHORT_STORIES[short].title)+'</h1><span class="world-place">'+icon('pin',13)+E(l.place)+'<i></i>第 '+pad(short)+' / 96 课</span></button><button class="hud-small word-due-pin" data-action="word-review" hidden></button></div>'+
- '<div class="world-side"><button class="rival-pin" data-action="rival"><img src="assets/rival-tanuki.webp" alt=""><span>反派复习'+(due?' · '+due:'')+'</span></button></div>'+
- '<div class="world-dock"><div class="world-shortcuts">'+btn('travel-open',Immersion.pair('上街找人','町を歩く',2),'hud-small','compass')+'<span id="branch-link">'+btn('journey-enter','故事委托','hud-small','flag')+'</span>'+btn('course-plan','学习顺序','hud-small','flag')+btn('vocab-study','学单词','hud-small','book')+btn('lesson-notes','语法笔记','hud-small','pen')+btn('look','观景','hud-small','sun')+'</div><article id="stage-content" class="world-dialog" aria-label="故事对白与挑战"></article></div>'+
+ main.innerHTML='<div class="world" id="world"><div class="world-plane" id="world-plane"><img class="world-art" alt="'+E(l.place+'的手绘场景')+'" src="'+imagePath+'" draggable="false"><button class="world-person" data-action="npc" hidden style="--person-x:'+spot[0]+'%;--person-y:'+spot[1]+'%" aria-label="和'+E(l.speaker)+'交谈"><span>···</span>'+E(l.speaker)+'</button></div><div class="world-shade"></div></div>'+
+ '<div class="world-dock"><article id="stage-content" tabindex="-1" class="world-dialog" aria-label="故事对白与挑战"></article></div>'+
  '<div class="view-tools">'+btn('look','返回对话','hud-small','back')+btn('native-full','切换全屏','hud-small','map')+'</div>';
  renderStage();if(!document.querySelector('#world-plane').dataset.panReady)installPan(spot[0]);
 }
@@ -124,7 +121,7 @@ function installPan(anchorX){
   const w=world.clientWidth,h=world.clientHeight,portrait=w<h;
   if(!w||!h)return;
   const clear=document.body.classList.contains('looking');
-  const title=document.querySelector('.world-top').getBoundingClientRect();
+  const title=document.querySelector('.trip-location').getBoundingClientRect();
   const mast=document.querySelector('.mast').getBoundingClientRect();
   const dock=document.querySelector('.world-dock').getBoundingClientRect();
   const nearTop=portrait&&anchorY<19;
@@ -156,7 +153,7 @@ function installPan(anchorX){
  img.onload=revealScene;
  if(img.complete&&img.naturalWidth)revealScene();else fit();
  worldObserver?.disconnect();
- worldObserver=new ResizeObserver(fit);worldObserver.observe(world);worldObserver.observe(document.querySelector('.world-dock'));worldObserver.observe(document.querySelector('.world-top'));
+ worldObserver=new ResizeObserver(fit);worldObserver.observe(world);worldObserver.observe(document.querySelector('.world-dock'));worldObserver.observe(document.querySelector('.trip-location'));
  let down=null;
  world.onpointerdown=e=>{if(e.target.closest('button')||!e.isPrimary)return;down=[e.clientX,e.clientY,sceneFocus,sceneTop];world.setPointerCapture(e.pointerId)};
  world.onpointermove=e=>{if(!down)return;manual=true;const dx=plane.offsetWidth-world.clientWidth,dy=plane.offsetHeight-world.clientHeight;
@@ -167,7 +164,7 @@ function installPan(anchorX){
 function toggleLook(){
  document.body.classList.toggle('looking');frameScene?.();
  if(document.body.classList.contains('looking')){stopAudio();document.querySelector('.view-tools button')?.focus({preventScroll:true})}
- else document.querySelector('[data-action="look"]')?.focus({preventScroll:true})
+ else document.querySelector('[data-action="trip-menu"]')?.focus({preventScroll:true})
 }
 function currentTurn(){return lesson().dialogue[Math.min(progress().line,lesson().dialogue.length-1)]}
 function dialogActions(){const id=state.lesson+'-'+progress().line;return '<div class="line-tools">'+(state.blind?'':btn('gloss-line','这句生词','text-button','book'))+btn('blind',state.blind?'显示字幕':'盲听','text-button','phones')+(state.blind?'':btn('translation',state.translate?'隐藏译文':'显示译文','text-button','translate'))+btn('bookmark',state.marks.includes(id)?'已收藏':'收藏','text-button '+(state.marks.includes(id)?'marked':''),'bookmark')+'</div>'}
@@ -175,7 +172,7 @@ function renderStage(){
  if(page==='walk'){TravelWorld.render();return;}
  const l=lesson(),p=progress(),el=document.querySelector('#stage-content');
  refreshWordReviewPin();
- const artId=window.StoryJourney?.artId()||state.lesson,plane=document.querySelector('#world-plane');
+ const artId=TripGuide.artId()||window.StoryJourney?.artId()||state.lesson,plane=document.querySelector('#world-plane');
  if(plane&&Number(plane.dataset.artId||state.lesson)!==artId){
    const wide=artId===1&&matchMedia('(min-aspect-ratio: 21/10)').matches;
    const image=plane.querySelector('img'),spot=wide?[39.7,39]:NPC_SPOTS?.[artId]||[40,46];
@@ -183,10 +180,8 @@ function renderStage(){
    image.alt=LESSONS[artId-1].place;const person=plane.querySelector('.world-person');
    person.style.setProperty('--person-x',spot[0]+'%');person.style.setProperty('--person-y',spot[1]+'%');installPan(spot[0]);
  }
- const branch=document.querySelector('#branch-link'),sideQuest=window.StoryJourney?.active(),extra=window.LessonCourse&&!LessonCourse.showing();
- if(branch)branch.innerHTML=sideQuest||extra?btn('course-resume','回到短课','hud-small','back'):btn('journey-enter','故事委托','hud-small','flag');
- const heading=document.querySelector('.world-title h1');
- if(heading)heading.textContent=sideQuest?STORY_CHAPTERS[state.lesson].title:extra?l.title:SHORT_STORIES[ShortCourses.current(state)].title;
+ TripGuide.hud();
+ if(TripGuide.render(el))return;
  if(window.StoryJourney?.render(el))return;
  if(window.LessonCourse?.render(el))return;
  if(window.WordTrail?.render(el))return;
@@ -275,6 +270,7 @@ function openPassport(){
  }).join('')+'</div>');
 }
 function handleStory(action,value){
+ if(action.startsWith('trip-')){TripGuide.handle(action.slice(5),value);return true;}
  if(action==='oral-free'){OralCoach.free(state.lesson);return true;}
  if(action.startsWith('travel-')){TravelWorld.handle(action.slice(7),value);return true;}
  if(action.startsWith('journey-')){StoryJourney.handle(action.slice(8),value);return true;}

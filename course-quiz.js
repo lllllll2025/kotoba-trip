@@ -29,12 +29,12 @@ window.CourseQuiz=(()=>{
   }
   function view(ctx){
     const t=test(ctx),isReview=ctx.kind==='review';
-    const title=ctx.kind==='exam'?'课末小测':isReview?'收尾复习':'词汇通行测';
+    const title=ctx.kind==='exam'?'课末小测':isReview?'收尾复习':'听词闯关';
     const needed=t.short?'答对 '+t.need+' / '+t.base+' 题即可继续':'达到 80 分即可继续';
     if(t.phase==='result'){
       const r=result(t);return shell(title,isReview?'这一轮复习完成了':r.percent+' 分 · '+(r.passed?'通过':'再练一次'),
         '<p class="course-body">'+(isReview?'最初的 '+t.base+' 项中，独立答对 '+r.right+' 项。':'答对 '+r.right+' / '+r.total+' 题。'+(r.passed?'下一步已解锁。':needed+'。先看错项，再试一次。'))+'</p>'+
-        foot(isReview?primary('quiz-forward','完成本课'):r.passed?primary('quiz-forward',ctx.kind==='exam'?'开始收尾复习':'进入有声对话'):primary('quiz-repair','重练 '+(r.total-r.right)+' 个错项')));
+        foot(isReview?primary('quiz-forward','去现场试一试'):r.passed?primary('quiz-forward',ctx.kind==='exam'?'复习两个词':'开始对话'):primary('quiz-repair','重练 '+(r.total-r.right)+' 个错项')));
     }
     if(t.phase==='repair'){
       const indices=t.answers.flatMap((a,i)=>!a.ok?[i]:[]),q=t.qs[indices[t.fix]];
@@ -43,10 +43,10 @@ window.CourseQuiz=(()=>{
         foot(q.playlist?q.playlist.map((_,k)=>snd('quiz-audio','第 '+(k+1)+' 句','repair-'+k)).join(''):(q.feedbackAudio||q.audio)?snd('quiz-audio','听参考','repair'):'',primary('quiz-repair-next',t.fix+1===indices.length?(t.short?'只重做错题':'重新测验'):'下一个错项')));
     }
     const q=t.qs[t.at],a=t.answers[t.at];
-    const label=title+' · '+(t.at+1)+' / '+t.qs.length+' · '+q.topic;
+    const label=title+'　'+(t.at+1)+' / '+t.qs.length;
     const players=q.playlist?'<div class="course-sounds">'+q.playlist.map((_,i)=>snd('quiz-audio','第 '+(i+1)+' 句',i)).join('')+'</div>':
       q.audio?snd('quiz-audio','播放题目'):'';
-    const panel=shell(label,q.prompt,players+answerPanel(ctx,t,q)+(a||isReview?'':'<p class="course-note">'+(t.retry?'正在重做错题 · ':'')+needed+'</p>'));
+    const panel=shell(label,q.prompt,(a?'':players)+answerPanel(ctx,t,q)+(a||isReview||t.at>0?'':'<p class="course-note">'+(t.retry?'重做错题 · ':'')+needed+'</p>'));
     return q.kind==='type'?panel.replace('<h2>','<h2 data-meaning-task>'):panel;
   }
   function record(ctx,t,given){

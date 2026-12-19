@@ -7,10 +7,10 @@ window.TravelWorld=(()=>{
     return state.travelMap||={stations:{},letters:{},endings:{}};
   }
   const t=(zh,ja)=>Immersion.pair(zh,ja,2);
-  const h=pair=>Immersion.html(...pair,2);
+  const h=(pair,ja,tier=2)=>Array.isArray(pair)?Immersion.html(...pair,2):Immersion.html(pair,ja,tier);
   const b=(op,zh,ja,cls='btn',glyph='',value='')=>btn('travel-'+op,E(t(zh,ja)),cls,glyph,'data-value="'+E(value)+'"');
-  const title=['町の声地図','町の声地図'];
-  const objective=['美咲想请你替商店街做一张能听的地图。一路拜访居民，每站挑一段声音，最后回京都办一场试听会。','商店街のために、耳で歩ける地図を作りましょう。各地で出会った人から一つずつ音を選び、京都で試聴会を開きます。'];
+  const mapTitle=['声音地图','町の声地図'];
+  const objective=['沿途的问候会自动收入地图。你也可以换成另一位朋友的口信，改变京都试听会的结局。','各地のあいさつは自動で地図に入ります。別の人の伝言に替えると、京都の試聴会の結末も変わります。'];
   const names={美咲:0,千夏:5,修:6,栞:5,健:7,葵:0,澪:5,奏:7,紬:5,陸:7,陽子:2,直人:3,凪:5,真帆:5,森:6,千春:4,春江:2,陽:7,文子:2,明:3,泉:4,匠:3,律:1,渚:5,航:7};
   const hubId=id=>[1,1,2,3,4,5,6,7,8,9,10,id<47?11:12][Math.ceil(id/4)-1];
   function previous(id){
@@ -44,134 +44,144 @@ window.TravelWorld=(()=>{
   function personVoice(contact,n,rate=1,after){
     playText(contact.lines[n][0],rate,clip(state.lesson,contact,n),after);
   }
-  function arrivalHTML(id,scene){
-    return '<div class="travel-invite">'+(id===1&&scene===0?'<p>'+h(objective)+'</p>':'')+
-      b('open','到街上找人','町の人を訪ねる','btn compact','compass')+'</div>';
+  // The map is now the journey's record, not a second router. One resident
+  // welcomes the player, the other sends a message as the story closes.
+  function first(id){
+    const group=TRAVEL_STOPS[id],person=lessons[id-1].speaker;
+    return group.find(c=>c.name.includes(person))||group[({21:0,23:1,48:1})[id]??0];
   }
-  function coords(length){return length===3?[18,79,50]:[22,78];}
+  function second(id){
+    const group=TRAVEL_STOPS[id];
+    return group.find(c=>c!==first(id));
+  }
+  const shortName=(c)=>t(c.name[0],c.name[1]+'さん');
+  function title(){
+    map();
+    const id=state.lesson,s=field(id),c=contacts(id).find(x=>x.key===s.active);
+    return c?t(...c.place):lesson().place;
+  }
+  function arrivalHTML(){return '';}
   let moveTimer,walkTicket=0;
-  function open(){
-    map();openPage('walk');
+  function open(){map();openPage('walk');}
+  function nextStop(){
+    if(state.lesson===48){open();finish();return;}
+    const id=state.lesson+1,m=map(),s=field(id);
+    const n=ShortCourses.current(state,id);
+    const c=ShortCourses.choose(state,n);
+    if(c.started&&!s.active){LessonCourse.select(n,true);return;}
+    m.open=true;open();
   }
-  function courseNumber(){
-    const book=ShortCourses.upgrade(state),here=ShortCourses.current(state),other=here%2?here+1:here-1;
-    return book.finished[here]&&!book.finished[other]?other:here;
+  function farewell(){
+    map();const id=state.lesson,s=field(id),contact=second(id);
+    if(s.departed){nextStop();return;}
+    Object.assign(s,{active:contact.key,turn:s.outgoing?s.turn:0,outgoing:true,sub:null});
+    save();open();
+    if(state.auto)personVoice(contact,s.turn);
   }
-  function toCourse(){LessonCourse.select(courseNumber());}
-  function travelNext(){
-    if(state.lesson>=48){finish();return;}
-    state.lesson++;save();open(); 
-  }
-  function draw(focus){
-    map().open=true;const id=state.lesson,s=field(id),group=contacts(id),c=group.find(v=>v.key===s.active);
-    document.body.classList.add('immersive');
-    const oldScroll=main.querySelector('.travel-land')?.scrollLeft;
-    document.body.classList.toggle('travel-street',true);
-    const pos=coords(group.length),here=group.find(v=>v.key===s.pick);
-    const backdrop=c?(c.art===1?'assets/kyoto-wide.webp':c.art?'assets/scene-'+c.art+'.webp':'assets/walk-hub-'+hubId(id)+'.webp'):'assets/walk-hub-'+hubId(id)+'.webp';
-    const markers=group.map((v,i)=>{
-      const sprite=v.sprite??names[v.name[1]]??5;
-      const tag=s.pick===v.key?t('已收录','採録済み'):s.visits[v.key]?t('已拜访','訪問済み'):t('交谈','話す');
-      return '<button class="travel-person" type="button" data-action="travel-visit" data-value="'+i+'" style="--pos:'+pos[i]+'%" aria-label="'+E(t('走近','近くへ')+' '+t(...v.name))+'">'+
-        '<span class="travel-name"><b>'+E(t(...v.name))+'</b><small>'+E(t(...v.place))+'</small></span><img alt="" draggable="false" src="assets/walk-folk-'+sprite+'.webp"><span class="travel-tag">'+E(tag)+'</span></button>';
-    }).join('');
-    main.innerHTML='<div class="travel-backdrop'+(c?' closeup':'')+'" style="background-image:url('+backdrop+')"></div>'+
-      (!c?'<div class="travel-land"><div class="travel-field" style="background-image:url('+backdrop+')" tabindex="0" role="group" aria-label="'+E(t('街景，按左右键走动，回车交谈','町の風景。左右キーで歩き、Enterで話す'))+'">'+markers+
-        '<img class="travel-avatar" alt="'+E(t('旅行者','旅人'))+'" draggable="false" src="assets/walk-traveler.webp" style="--x:'+s.x+'%"></div></div>':'')+
-      '<section class="travel-legend"><span>'+icon('pin',15)+' '+E(chapter()[0])+' · '+E(t('第 '+id+' 站','第'+id+'駅'))+'</span><h1>'+h(c?c.place:title)+'</h1></section>'+
-      '<div class="travel-dock"><nav class="travel-toolbar" aria-label="'+E(t('旅行工具','旅の道具'))+'">'+
-      b('log','声音手帐','音の手帳','hud-small','book')+btn('oral-free',E(t('练一句','ひとこと練習')),'hud-small','mic')+
-      (id>1?b('review','旧词委托','ことばの依頼','hud-small','phones'):'')+
-      b('course','第 '+pad(courseNumber())+' / 96 课','第'+courseNumber()+'課 / 96','hud-small short-pin','flag')+'</nav>'+
-      '<article class="world-dialog travel-card" id="travel-card">'+(c?conversation(s,c):street(id,s,group,here))+'</article></div>';
-    save();
-    if(c&&s.turn===1)JourneyReply.bind(main,s.drafts[c.key]);
+  function draw(){
+    const id=state.lesson;
+    map().open=true;const s=field(id),group=contacts(id);
+    const c=group.find(v=>v.key===s.active),target=first(id),sprite=target.sprite??names[target.name[1]]??5;
+    document.body.classList.add('immersive','travel-street');
+    state.adventure='walk';refreshHeader();
+    TripGuide.hud(c?(s.outgoing?t('来自'+c.name[0]+'的口信',shortName(c)+'からの伝言'):lesson().place):lesson().place);
+    const backdrop='assets/walk-hub-'+hubId(id)+'.webp';
+    const art=c?.art===1?'assets/kyoto-wide.webp':c?.art?'assets/scene-'+c.art+'.webp':backdrop;
+    const caption='<span class="travel-name"><b>'+E(t(...target.name))+'</b></span>';
+    const person='<button class="travel-person" type="button" data-action="travel-visit" style="--pos:32%" aria-label="'+E(t('走近'+target.name[0],target.name[1]+'さんのところへ'))+'">'+
+      caption+'<img alt="" draggable="false" src="assets/walk-folk-'+sprite+'.webp"></button>';
+    const avatar='<img class="travel-avatar" alt="'+E(t('旅行者','旅人'))+'" draggable="false" src="assets/walk-traveler.webp" style="--x:69%">';
+    const x=window.NPC_SPOTS?.[c?.art]?.[0]||50;
+    const stage=c?'<div class="travel-backdrop closeup" style="--anchor:'+x+'%;background-image:url('+art+'),url('+backdrop+')"></div>':
+      '<div class="travel-backdrop" style="background-image:url('+backdrop+')"></div><div class="travel-land"><div class="travel-field" style="background-image:url('+backdrop+')">'+person+avatar+'</div></div>';
+    const intro='<div class="trip-arrival"><h1>'+h(id===1?'美咲的邀请':SHORT_STORIES[id*2-1].title,id===1?'美咲さんの誘い':STORY_CHAPTERS[id].titleJa,3)+'</h1>'+
+      '<p class="trip-lead">'+h(TRIP_OPENINGS[id])+'</p></div>'+
+      b('visit','走近'+target.name[0],target.name[1]+'さんのところへ','btn primary-btn');
+    main.innerHTML=stage+'<div class="travel-dock"><article class="world-dialog travel-card '+(c?'trip-visit':'trip-start')+'" id="travel-card" tabindex="-1">'+
+      (c?conversation(s,c):intro)+'</article></div>';
+    worldObserver?.disconnect();
     if(!c){
-      const land=main.querySelector('.travel-land'),surface=land.firstElementChild;
-      if(oldScroll!=null)land.scrollLeft=oldScroll;
-      else land.scrollLeft=(surface.offsetWidth-land.offsetWidth)*s.x/100;
-      surface.onclick=e=>{
-        if(e.target.closest('button'))return;
-        const rect=surface.getBoundingClientRect();
-        walk((e.clientX-rect.left)/rect.width*100,true);
-      };
-      surface.onkeydown=e=>{
-        if(e.target!==surface)return;
-        if(['ArrowLeft','ArrowRight'].includes(e.key)){
-          e.preventDefault();walk(s.x+(e.key==='ArrowRight'?5:-5),false);
-        }else if(e.key==='Enter'){
-          const i=nearest(s.x,pos);if(Math.abs(s.x-pos[i])<=18){e.preventDefault();visit(i);}
-        }
-      };
+      const land=main.querySelector('.travel-land'),dock=main.querySelector('.travel-dock');
+      const align=()=>{land.style.setProperty('--card',dock.offsetHeight+'px');};
+      align();worldObserver=new ResizeObserver(align);worldObserver.observe(dock);
     }
-    if(focus)main.querySelector(focus)?.focus({preventScroll:true});
-  }
-  function street(id,s,group,chosen){
-    const prev=previous(id);
-    const premise=!prev?objective:[prev.name[0]+'托你带上的「'+prev.clue[0]+'」已经收进手帐。今天要把哪段声音接在它后面？',prev.name[1]+'さんの「'+prev.clue[1]+'」を手帳に入れました。今日はどんな音を続けますか。'];
-    return '<div class="travel-meta">'+icon('compass',14)+' '+E(t('街头探访','町を歩く'))+'</div><p class="travel-intro">'+h(premise)+'</p>'+
-      (s.letter&&!map().letters[s.letter]?'<p class="travel-message">'+h([s.from[0]+'捎来口信，'+TRAVEL_CONTACTS[s.letter].name[0]+'也在这条街上等你。',s.from[1]+'さんから伝言です。'+TRAVEL_CONTACTS[s.letter].name[1]+'さんもこの通りで待っています。'])+'</p>':'')+
-      '<div class="travel-person-links">'+group.map((c,i)=>b('visit','找'+c.name[0],c.name[1]+'さんへ','btn compact',routeInk[c.route],i)).join('')+'</div>'+
-      '<div class="travel-bottom">'+b('story','故事委托','物語の依頼','text-button','flag')+
-      (!chosen?b('course','学第 '+pad(courseNumber())+' 课 · '+SHORT_STORIES[courseNumber()].title,'第'+courseNumber()+'課を学ぶ','btn primary-btn','play'):'')+
-      (chosen?b('next',id<48?'去下一站':'去京都试听会',id<48?'次の駅へ':'京都の試聴会へ','btn primary-btn','ticket'):'')+'</div>';
+    if(!c&&id===48&&s.departed){
+      const route=map().lastEnding,end=TRAVEL_ENDINGS[route];
+      TripGuide.hud(t('京都 · 试听会','京都・試聴会'));
+      main.innerHTML='<div class="travel-backdrop closeup" style="background-image:url(assets/scene-48.webp),url('+backdrop+')"></div>'+
+        '<div class="travel-dock"><article class="world-dialog travel-card trip-last">'+
+        '<div class="trip-cue"><b>'+E(t('旅程终点','旅の終わり'))+'</b><small>'+E(t('完成 '+ShortCourses.completed(state)+' 课',ShortCourses.completed(state)+'課を修了'))+'</small></div>'+
+        '<h1>'+h(end?.title||['回到京都','京都へ'])+'</h1>'+
+        (end?'<p class="trail-jp" lang="ja">'+E(end.line[0])+'</p><p class="translation">'+Immersion.mixed(end.line[2])+'</p>':'')+
+        '<div class="course-actions">'+(end?b('ending-audio','再听一次','もう一度','audio-btn','volume',route):'')+
+        b('final','回到试听会','試聴会に戻る','btn primary-btn')+'</div></article></div>';
+      worldObserver?.disconnect();
+    }
+    if(c&&s.turn===1&&s.drafts?.[c.key]&&!s.answers?.[c.key])JourneyReply.bind(main,s.drafts[c.key]);
+    save();
   }
   function conversation(s,c){
-    const n=s.turn??0,row=c.lines[Math.min(n,2)];
-    const meta='<div class="travel-meta">'+icon(routeInk[c.route],16)+' '+E(t(...routes[c.route]))+' <span>／</span> '+E(t(...c.name))+'</div>';
-    if(n===1){
-      s.drafts[c.key]||=JourneyReply.draft(row[0]);save();
-      return meta+'<h2>'+E(t('轮到你回应','あなたの返事'))+'</h2><p class="travel-cue">'+(Immersion.level()<2||s.cue?(s.cue?'<span data-original-zh>'+E(row[2])+'</span>':Immersion.mixed(row[2])):E(t('听提示，试着用日语接话。','ヒントを聞いて、自分の言葉で返しましょう。')))+
-        (Immersion.level()>=2?b('cue',s.cue?'收起意思':'看中文意思',s.cue?'訳を閉じる':'中国語の意味','text-button'):'')+'</p>'+
-        JourneyReply.html(s.drafts[c.key],'travel-build-')+b('leave','先回街上','通りに戻る','text-button','back');
-    }
-    if(n===3){
-      const letter=c.key.startsWith('letter-');
-      return meta+'<h2>'+h(c.clue)+'</h2><p>'+h(letter?['这条口信可以贴进旅行手帐。','届いた便りを旅の手帳に貼りましょう。']:['这段声音可以代表本站。你也可以先听听另一位居民，再决定带走哪一段。','この音をこの駅の記録にできます。ほかの人にも会ってから決められます。'])+'</p><div class="travel-bottom">'+
-        b('file',letter?'收下口信':s.pick&&s.pick!==c.key?'换成本次的声音':'把这段声音收入地图',letter?'便りを受け取る':'この音を地図に入れる','btn primary-btn','book')+
-        b('leave','再逛逛','もう少し歩く','text-button','compass')+'</div>';
+    // Respect an unfinished reply from the free-roaming edition. New visitors
+    // first get a voiced model, before their three-word gate and own replies.
+    const n=Math.min(2,s.turn||0),row=c.lines[n],mine=n===1;
+    const meta='<div class="trip-cue"><b>'+E(mine?t('跟着说一句','まねして言おう'):shortName(c))+'</b><small>'+(n+1)+' / 3</small></div>';
+    if(mine&&s.drafts?.[c.key]&&!s.answers?.[c.key]){
+      return meta+'<p class="trip-lead">'+Immersion.mixed(row[2])+'</p>'+JourneyReply.html(s.drafts[c.key],'travel-build-');
     }
     const [jp,kana,zh]=row;
-    const previous=n===2&&s.answers?.[c.key]&&s.answers[c.key].method!=='spoken'?'<div class="travel-own"><small>'+E(t('我的回应','私の返事'))+'</small> <span lang="ja">'+E(s.answers[c.key].answer)+'</span> '+b('my-model','听参考读法','見本を聞く','text-button','volume')+'</div>':'';
-    return meta+previous+'<p class="travel-jp" lang="ja">'+sentence(row)+'</p>'+
-      (Immersion.level()<2||s.sub?'<p class="course-reading" lang="ja">'+E(kana)+'</p>':'')+
-      (s.sub?'<p class="translation" data-original-zh>'+E(zh)+'</p>':Immersion.level()===0?'<p class="translation">'+Immersion.mixed(zh)+'</p>':'')+
-      '<div class="travel-bottom">'+b('advance',n===0?'我来回答':'收好线索',n===0?'返事をする':'手掛かりを受け取る','btn primary-btn')+
-      b('sound','重听','もう一度','audio-btn','volume')+b('slow','慢速','ゆっくり','text-button')+b('sub','中文 / 读音','訳・読み方','text-button')+b('leave','回街上','通りへ','text-button')+'</div>';
+    const hint=s.sub??Immersion.level()===0;
+    const advance=n===0?['跟着说一句','まねしてみる']:mine?['我说好了','言えました']:
+      s.outgoing?(state.lesson===48?['去京都试听会','試聴会へ']:['去下一站','次の駅へ']):
+        state.lesson===1?['进店认名牌','店に入る']:['学三个词','三つの言葉を覚える'];
+    return meta+'<p class="travel-jp" lang="ja">'+sentence(row)+'</p>'+
+      (Immersion.level()<2||hint?'<p class="course-reading" lang="ja">'+E(kana)+'</p>':'')+
+      (hint?'<p class="translation" '+(s.sub?'data-original-zh':'')+'>'+(s.sub?E(zh):Immersion.mixed(zh))+'</p>':'')+
+      '<div class="course-actions">'+b('sound','重听','もう一度','audio-btn','volume')+b('slow','慢速','ゆっくり','text-button')+
+      b('sub',hint?'收起中文':'看中文',hint?'訳を閉じる':'中国語','text-button')+b('advance',...advance,'btn primary-btn')+'</div>';
   }
-  function nearest(x,spots){return spots.reduce((best,v,i)=>Math.abs(v-x)<Math.abs(spots[best]-x)?i:best,0);}
-  function walk(x,approach,index){
-    if(page!=='walk')return;
-    const id=state.lesson,s=field(id),group=contacts(id),spots=coords(group.length);
-    if(s.active)return;
-    const el=main.querySelector('.travel-avatar'),land=main.querySelector('.travel-land');if(!el||!land)return;
-    const old=s.x;s.x=Math.max(3,Math.min(97,x));const goal=index??nearest(s.x,spots);
-    const moving=Math.abs(s.x-old)>1&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const duration=moving?Math.min(1250,170+Math.abs(s.x-old)*18):0,ticket=++walkTicket;
-    clearTimeout(moveTimer);el.style.setProperty('--duration',duration+'ms');el.classList.toggle('faces-left',s.x<old);el.classList.toggle('walking',moving);
-    el.style.setProperty('--x',s.x+'%');land.scrollTo({left:land.scrollWidth*s.x/100-land.clientWidth/2,behavior:moving?'smooth':'instant'});save();
+  function visit(){
+    const id=state.lesson,s=field(id),c=first(id),el=main.querySelector('.travel-avatar');
+    if(page!=='walk'||!el||el.classList.contains('walking'))return;
+    const moving=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const duration=moving?650:0,ticket=++walkTicket;
+    clearTimeout(moveTimer);el.style.setProperty('--duration',duration+'ms');
+    el.classList.add('faces-left','walking');
+    main.querySelectorAll('[data-action="travel-visit"]').forEach(button=>button.disabled=true);
     moveTimer=setTimeout(()=>{
       if(page!=='walk'||id!==state.lesson||ticket!==walkTicket||!el.isConnected)return;
-      el.classList.remove('walking');
-      if(approach&&Math.abs(spots[goal]-s.x)<9){
-        const c=group[goal];s.active=c.key;s.turn=s.cursors?.[c.key]??0;s.sub=false;s.cue=false;save();draw();
-        if(state.auto&&[0,2].includes(s.turn))personVoice(c,s.turn);
-      }
+      if(modal.open){draw();return;}
+      Object.assign(s,{active:c.key,turn:Math.min(2,s.cursors?.[c.key]||0),outgoing:false,sub:null});
+      draw();if(state.auto)personVoice(c,s.turn);
     },duration);
   }
-  function visit(i){const group=contacts(state.lesson);if(!Number.isInteger(i)||!group[i])return;walk(coords(group.length)[i],true,i);}
-  function leave(s){
-    (s.cursors||={})[s.active]=s.turn===3?0:s.turn;
-    s.active=null;s.turn=0;s.sub=false;s.cue=false;stopAudio();save();draw();
+  function advance(s,c){
+    stopAudio();delete s.sub;
+    if(s.turn<2){s.turn++;draw();if(state.auto)personVoice(c,s.turn);return;}
+    const outbound=!!s.outgoing;
+    s.visits[c.key]=true;
+    if(s.letter&&TRAVEL_CONTACTS[s.letter])map().letters[s.letter]=true;
+    if(c.key.startsWith('letter-'))map().letters[c.key]=true;
+    else if(!s.pick)s.pick=c.key;
+    if(outbound)s.departed=true;
+    Object.assign(s,{turn:0,active:null,outgoing:false});
+    save();
+    if(outbound){nextStop();return;}
+    LessonCourse.select(ShortCourses.current(state),true);
   }
   function log(){
-    const m=map(),entries=Object.entries(m.stations).filter(([,s])=>s.pick);
+    const m=map(),entries=Object.entries(m.stations).filter(([,s])=>s.pick).reverse();
     const listing=entries.map(([id,s])=>{
       const c=TRAVEL_STOPS[id].find(x=>x.key===s.pick);if(!c)return '';
-      return '<article><small>'+E(t('第 '+id+' 站','第'+id+'駅'))+' · '+h(c.name)+'</small><h3>'+h(c.clue)+'</h3>'+b('replay','再听这段录音','録音をもう一度','audio-btn','volume',id)+'</article>';
+      const other=TRAVEL_STOPS[id].find(v=>v!==c&&s.visits[v.key]);
+      return '<article><small>'+E(t('第 '+id+' 站','第'+id+'駅'))+' · '+h(c.name)+'</small><h3>'+h(c.clue)+'</h3>'+b('replay','听录音','もう一度','audio-btn','volume',id)+
+        (other?b('keep','换成'+other.name[0]+'的声音',other.name[1]+'さんの声に替える','text-button','',id):'')+'</article>';
     }).join('');
-    const letters=Object.keys(m.letters).map(k=>'<p>'+icon('book',14)+' '+h(TRAVEL_CONTACTS[k].clue)+'</p>').join('');
-    openModal(t('声音手帐','音の手帳'),'<section class="course-plan"><h2>'+h(title)+'</h2><p>'+h(objective)+'</p>'+listing+letters+
+    const letters=Object.keys(m.letters).filter(k=>TRAVEL_CONTACTS[k]).map(k=>{
+      const contact=TRAVEL_CONTACTS[k];
+      return '<details class="trip-tools"><summary>'+icon('book',14)+' '+h(contact.clue)+'</summary>'+
+        contact.lines.map(([jp,kana,zh],i)=>'<p lang="ja">'+E(jp)+'</p><small>'+E(zh)+'</small> '+b('letter','听这句','聞く','audio-btn','volume',k+'|'+i)).join('')+'</details>';
+    }).join('');
+    openModal(t('声音手帐','音の手帳'),'<section class="course-plan"><h2>'+h(mapTitle)+'</h2><p>'+h(objective)+'</p>'+(listing||'<p>'+h('和第一位朋友说完话，就会在这里留下一段声音。','最初の人と話すと、ここに声が残ります。')+'</p>')+letters+
       Object.keys(m.endings).map(k=>b('ending',TRAVEL_ENDINGS[k].title[0],TRAVEL_ENDINGS[k].title[1],'btn compact','stamp',k)).join('')+
       (m.stations[48]?.pick||state.storyJourneys?.[48]?.reached===4?b('final','回到试听会','試聴会に戻る','btn primary-btn','flag'):'')+'</section>');
   }
@@ -194,7 +204,8 @@ window.TravelWorld=(()=>{
   }
   function ending(route){
     const end=TRAVEL_ENDINGS[route];if(!end)return;
-    map().endings[route]=true;save();
+    map().endings[route]=true;map().lastEnding=route;save();
+    if(page==='walk'&&state.lesson===48&&field(48).departed)draw();
     openModal(t('旅行结局','旅の結末'),'<section class="travel-ending"><div>'+icon('stamp',24)+'</div><small>'+E(t('京都 · 试听会','京都・試聴会'))+'</small><h2>'+h(end.title)+'</h2><p>'+h(end.body)+'</p><blockquote lang="ja">'+E(end.line[0])+'</blockquote><p class="translation">'+Immersion.mixed(end.line[2])+'</p>'+
       b('ending-audio','听现场的声音','会場の声を聞く','audio-btn','volume',route)+b('log','翻声音手帐','音の手帳を開く','btn compact','book')+'</section>');
     if(state.auto)playText(end.line[0],1,{name:'travel',id:'ending',key:route});
@@ -206,39 +217,32 @@ window.TravelWorld=(()=>{
     if(op==='final'){finish();return;}
     if((op==='finalize'&&winners().includes(value))||(op==='ending'&&map().endings[value])){ending(value);return;}
     if(op==='ending-audio'&&map().endings[value]){playText(TRAVEL_ENDINGS[value].line[0],1,{name:'travel',id:'ending',key:value});return;}
+    if(op==='letter'){
+      const [k,i]=String(value).split('|'),contact=TRAVEL_CONTACTS[k];
+      if(map().letters[k]&&contact?.lines[i])personVoice(contact,+i);
+      return;
+    }
+    if(op==='keep'){
+      const station=map().stations[value];
+      const other=station&&TRAVEL_STOPS[value]?.find(v=>v.key!==station.pick&&station.visits[v.key]);
+      if(other){
+        const top=body.scrollTop;station.pick=other.key;save();log();body.scrollTop=top;
+        playText(other.lines[2][0],1,clip(Number(value),other,2));
+      }
+      return;
+    }
     if(page!=='walk')return;
-    if(op==='course'){toCourse();return;}
-    if(op==='story'){StoryJourney.enter();return;}
-    if(op==='review'){TravelRecall.open(id,()=>{closeModal();draw();});return;}
-    if(op==='visit'){visit(Number(value));return;}
-    if(op==='next'&&s.pick){
-      const advance=()=>{closeModal();travelNext();};
-      if(!TravelRecall.offer(id,4,advance))advance();
-      return;
-    }
+    if(op==='visit'){visit();return;}
     const group=contacts(id),c=group.find(x=>x.key===s.active);if(!c)return;
-    if(op==='leave'){leave(s);return;}
-    if(op==='advance'&&[0,2].includes(s.turn)){
-      s.turn++;if(s.turn===3)s.visits[c.key]=true;
-      s.sub=false;stopAudio();save();draw();return;
-    }
-    if(op==='file'&&s.turn===3){
-      const file=()=>{
-        if(c.key.startsWith('letter-'))map().letters[c.key]=true;
-        else s.pick=c.key;
-        leave(s);
-      };
-      if(!TravelRecall.offer(id,5+group.indexOf(c),file,c.lines.flatMap(line=>terms(line).map(e=>e.word))))file();
-      return;
-    }
-    if(op==='sub'||op==='cue'){const key=op==='sub'?'sub':'cue';s[key]=!s[key];save();draw();return;}
-    if(op==='word'&&[0,2].includes(s.turn)){
-      const e=terms(c.lines[s.turn])[Number(value)];
+    if(op==='advance'){advance(s,c);return;}
+    if(op==='sub'){s.sub=!(s.sub??Immersion.level()===0);save();draw();return;}
+    if(op==='word'){
+      const e=terms(c.lines[Math.min(2,s.turn)])[Number(value)];
       if(e)Immersion.gloss(e.word,id,{name:e.bank,id:e.id,key:e.word[1]});
       return;
     }
     if(op==='my-model'&&s.turn===2){personVoice(c,1);return;}
-    if(op==='sound'||op==='slow'){personVoice(c,s.turn,op==='slow'?.75:1);return;}
+    if(op==='sound'||op==='slow'){personVoice(c,Math.min(2,s.turn),op==='slow'?.75:1);return;}
     if(op.startsWith('build-')&&s.turn===1){
       const [jp,kana,zh]=c.lines[1];
       JourneyReply.handle(op.slice(6),value,s.drafts[c.key],{jp,kana,zh,draw:()=>{save();draw();},play:rate=>personVoice(c,1,rate),
@@ -252,7 +256,7 @@ window.TravelWorld=(()=>{
               }
             }
           }
-          s.turn=2;s.sub=false;save();draw();
+          s.turn=2;s.sub=null;save();draw();
           if(state.auto){
             if(method==='confirmed'||method==='spoken')personVoice(c,2);
             else personVoice(c,1,1,()=>{if(page==='walk'&&s.active===c.key&&s.turn===2)personVoice(c,2);});
@@ -260,5 +264,5 @@ window.TravelWorld=(()=>{
         }});
     }
   }
-  return {open,render:draw,arrivalHTML,finish,handle};
+  return {open,render:draw,arrivalHTML,finish,handle,first,second,farewell,title};
 })();

@@ -1,0 +1,209 @@
+/* The stage has a location, a voice switch and one open page of the journal. */
+:root{--pine:#225144;--pine-ink:#203f35;--seal:#a94731;--rice:#fffaf0;--warm:#6f5947;--edge:#d4bfa2}
+.trip-location,.trip-menu{display:none}
+.immersive .mast>.brand,.immersive .mast>.primary,.immersive .mast .traveler,.immersive .mast .language-switch,
+.immersive .mast .divider,.world-person[hidden]{display:none}
+body.immersive .topbar{left:max(clamp(.8rem,3vw,2.5rem),env(safe-area-inset-left));right:max(clamp(.8rem,3vw,2.5rem),env(safe-area-inset-right));top:max(clamp(.75rem,2.9vh,1.7rem),env(safe-area-inset-top))}
+.immersive .mast{align-items:flex-start;justify-content:space-between}
+.immersive .trip-location,.immersive .header-end{
+ display:flex;align-items:center;color:var(--pine-ink);background:#fffaf0f5;border:1px solid #eadac3;border-radius:14px;
+ box-shadow:0 2px 4px #39230e12,0 7px 18px #39230e1f}
+.immersive .trip-location{padding:8px 15px 8px 9px;gap:10px;min-width:0}
+.trip-location .brand-seal{width:35px;height:37px;font-size:25px;flex-shrink:0}
+#trip-location{display:grid;gap:3px;text-align:left;line-height:1.18}
+#trip-location b{font:700 1.05rem/1.3 var(--serif);text-wrap:balance;letter-spacing:.025em}
+#trip-location small{color:var(--warm);font-size:.78rem;font-variant-numeric:tabular-nums;letter-spacing:.05em}
+.immersive .mast .header-end{border-radius:100px;gap:0;padding:1px 3px;flex-shrink:0}
+.immersive .header-end button.trip-menu,.immersive .header-end .sound-toggle{color:var(--pine-ink);display:grid;place-items:center;width:45px;height:45px;border-radius:50%;padding:0}
+.immersive .header-end .sound-toggle[aria-pressed=false]{color:#9d4833}
+.immersive .header-end .sound-toggle svg{width:21px;height:21px}
+.trip-menu:hover,.sound-toggle:hover{background:#e9e9d9}
+.immersive .world-dock,.immersive .travel-dock{
+ left:50%;bottom:max(clamp(.8rem,3.9vh,2.6rem),env(safe-area-inset-bottom));width:min(calc(100vw - 2rem),47.5rem);transform:translateX(-50%)}
+.immersive .world-dialog,.immersive .world-dock #stage-content{
+ color:var(--pine-ink);padding:0;max-height:min(69dvh,calc(100dvh - 7rem));overflow:auto;overscroll-behavior:contain;
+ background:var(--rice);border:1px solid #e9d7bc;border-radius:18px;isolation:isolate;overflow-wrap:anywhere;
+ box-shadow:0 4px 22px #2f190933,0 18px 32px #321f0d20,inset 0 0 0 5px var(--rice),inset 0 0 0 6px #dfcfb561;
+ scrollbar-width:thin;scroll-padding-block:10px}
+.immersive .world-dialog .course-card,.immersive .world-dialog.travel-card{padding:1.4rem 1.8rem 1.55rem;max-width:none}
+.immersive .world-dialog h2,.trip-arrival h1{font:700 clamp(1.35rem,2vw,1.75rem)/1.35 var(--serif);margin:.38rem 0 .58rem;color:var(--pine-ink);text-wrap:pretty}
+.immersive .world-dialog :is(.trip-lead,.course-body,.translation,.response-cue,.course-feedback p,.trip-intent){line-height:1.68;font-size:1rem;color:#524638;margin:.38rem 0;text-wrap:pretty}
+.immersive .world-dialog :is(.course-meta,.trip-cue){font:650 .88rem/1.4 var(--sans);color:var(--seal);letter-spacing:.025em;margin:0 0 .58rem}
+.trip-cue{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.trip-cue small{font:500 .85rem/1.45 var(--sans);font-variant-numeric:tabular-nums;text-align:right;color:var(--warm)}
+.trip-cue b{flex-shrink:0}
+.immersive .world-dialog :is(.trail-jp,.travel-jp,.course-quote){font:650 clamp(1.45rem,2.35vw,1.95rem)/1.55 var(--serif);margin:.35rem 0;letter-spacing:.015em;line-break:strict}
+.immersive .world-dialog p.course-reading{color:#735f4f;font-size:.93rem;line-height:1.55;margin:.25rem 0}
+.immersive .world-dialog .course-term{padding:0}
+.immersive .world-dialog .course-actions,.immersive .world-dialog .reply-controls{
+ display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .75rem;margin:1rem 0 0}
+.immersive .world-dialog .course-actions .primary-btn,.immersive .world-dialog .reply-controls .primary-btn{margin-left:auto;order:2}
+.immersive .world-dialog .btn.primary-btn,.trip-sheet>.btn.primary-btn{
+ background:var(--pine);color:#fffdf7;border:1px solid var(--pine);min-height:48px;border-radius:11px;font-weight:650;
+ font-size:1rem;line-height:1.4;text-align:center;justify-content:center;padding:.7rem 1.35rem;gap:.45rem}
+.immersive .world-dialog .btn.primary-btn:hover,.trip-sheet .btn.primary-btn:hover{background:#183f36}
+.immersive .world-dialog .btn.primary-btn:active{transform:translateY(1px)}
+.immersive .world-dialog :is(.audio-btn,.speed-btn,.text-button){min-height:40px;font-size:.9rem;line-height:1.3}
+.immersive .world-dialog .audio-btn{border:1px solid #dcbea4;background:#fcf1e3;color:#92402b;border-radius:100px;padding:.45rem .8rem}
+.immersive .world-dialog .text-button{padding:.35rem .24rem;color:#614d3d}
+.immersive .world-dialog .choice{padding:.55rem .8rem;min-height:45px;color:var(--pine-ink);line-height:1.55;font-size:1rem}
+.immersive .world-dialog .course-note{font-size:.85rem}
+.immersive .world-dialog :is(.choice,.reply-word,.course-tile):hover:not(:disabled){border-color:#577863;background:#f0f2e4}
+.trip-start{display:flex;align-items:center;gap:1.8rem}
+.trip-start>.primary-btn{flex-shrink:0}
+.trip-arrival{flex:1}
+.trip-arrival h1{margin:0 0 .4rem;font-size:clamp(1.45rem,2.3vw,2rem)}
+.immersive .trip-start .trip-lead{margin:0}
+.trip-arrival h1:before{content:"";display:inline-block;width:5px;border-radius:2px;height:.87em;background:var(--seal);margin-right:.52em;vertical-align:-.015em;transform:rotate(6deg)}
+.immersive .travel-land{bottom:max(0px,calc(var(--card,180px) + max(3.9dvh,env(safe-area-inset-bottom)) - 12px));mask-image:linear-gradient(black 96%,transparent)}
+.immersive .travel-field{min-width:100%;background-position:53% bottom}
+.immersive .travel-person,.immersive .travel-avatar{bottom:5%}
+.immersive .travel-avatar{transform:translateX(-50%) scaleX(-1)}
+.immersive .travel-person img{transform:scaleX(-1)}
+.immersive .travel-backdrop.closeup{background-position:var(--anchor,50%) 80%,center;}
+@media(orientation:portrait){
+ .immersive .travel-backdrop.closeup{background-size:auto 132%,cover}
+ .immersive .travel-land{bottom:max(0px,calc(var(--card,200px) + max(11px,env(safe-area-inset-bottom)) - 8px))}
+}
+.immersive .mast{white-space:normal}
+.immersive .world-dialog :is(.trail-jp,.travel-jp){text-wrap:balance}
+.immersive .travel-person img,.immersive .travel-avatar{height:clamp(118px,23dvh,244px);max-width:23vw;object-fit:contain;object-position:center bottom}
+.immersive .travel-person .travel-name{position:relative;background:#fffaf2;color:#553829;font-size:1.06rem;padding:.37rem .95rem;margin-bottom:.5rem;border:0;border-radius:10px}
+.travel-name:after{content:"";position:absolute;width:10px;height:10px;bottom:-4px;left:calc(50% - 5px);transform:rotate(45deg);background:inherit}
+.immersive .travel-avatar{transition:transform var(--duration,0ms) ease-in-out}
+.immersive .travel-avatar.walking{animation:none}
+.immersive .travel-avatar.walking.faces-left{transform:translateX(calc(-50% - 23vw)) scaleX(-1)}
+.trip-term{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:.45rem 0 .35rem}
+.immersive .world-dialog .trip-term h2{font:700 clamp(2rem,3.7vw,2.7rem)/1.45 var(--serif);margin:0}
+.trip-term rt{font:500 .93rem/1.45 var(--sans);color:var(--warm);letter-spacing:.07em}
+.trip-term p{margin:.2rem 0 0;font-size:1.03rem;color:#5e5044}
+.immersive .world-dialog .trip-intent{border-left:3px solid #c3805b;padding-left:.78rem;margin:.8rem 0 .4rem}
+.trip-more{font-size:.9rem;line-height:1.55;color:var(--warm)}
+.trip-more summary,.trip-tools summary,.course-models summary{cursor:pointer;padding:.6rem 0;min-height:40px;width:fit-content}
+.trip-more[open]{flex:1 1 100%}
+.trip-more[open]>div{display:flex;gap:.25rem .85rem;flex-wrap:wrap;align-items:center}
+.trip-oral .trip-more{margin-top:.25rem}
+.trip-sheet{display:grid;gap:1rem;padding:.2rem 0}
+.trip-sheet>small{font-size:.92rem;color:#79523e}
+.trip-sheet>h2{font:700 1.7rem/1.3 var(--serif);color:var(--pine-ink);margin:-.4rem 0 .2rem}
+.trip-nav,.trip-tools>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem 1rem}
+.trip-tool{display:flex;align-items:center;gap:.6rem;font-size:1rem;line-height:1.4;text-align:left;color:var(--pine-ink);padding:.55rem .25rem;min-height:46px}
+.trip-tool:hover,.trip-tools summary:hover,.trip-more summary:hover{color:var(--seal)}
+.trip-tool svg{color:#8c5037}
+.trip-tools{border-top:1px solid #dfd3bc;padding-top:.4rem}
+.trip-tools summary{font-size:1rem;font-weight:650}
+.immersive .world-dialog :focus-visible,.trip-sheet :focus-visible{outline:2px solid #9a5132;outline-offset:2px}
+.immersive .world-dialog .btn:focus-visible,.trip-sheet .btn:focus-visible{outline-color:#96432d}
+@media(max-width:680px){
+ body.immersive .topbar{top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right))}
+ .immersive .trip-location{padding:6px 10px 6px 7px;gap:8px}
+ .trip-location .brand-seal{width:31px;height:33px;font-size:23px}
+ #trip-location b{font-size:.96rem}
+ #trip-location small{font-size:.76rem}
+ .immersive .mast .header-end{gap:0;padding:0 2px}
+ .immersive .header-end button.trip-menu,.immersive .header-end .sound-toggle{width:43px;height:43px}
+ .immersive .world-dock,.immersive .travel-dock{width:calc(100vw - 22px);bottom:max(11px,env(safe-area-inset-bottom))}
+ .immersive .world-dialog .course-card,.immersive .world-dialog.travel-card{padding:1.08rem 1.15rem 1.2rem}
+ .immersive .world-dialog h2,.trip-arrival h1{font-size:1.34rem}
+ .immersive .world-dialog :is(.course-meta,.trip-cue){margin-bottom:.46rem}
+ .immersive .world-dialog :is(.trail-jp,.travel-jp,.course-quote){font-size:1.31rem;line-height:1.55}
+ .immersive .world-dialog .course-actions,.immersive .world-dialog .reply-controls{gap:.32rem .48rem;margin-top:.8rem}
+ .immersive .world-dialog .btn.primary-btn{font-size:1rem;min-height:45px;padding:.62rem .95rem}
+ .immersive .world-dialog .audio-btn{padding:.43rem .64rem;font-size:.88rem;gap:.28rem}
+ .immersive .world-dialog .text-button{padding:.32rem .11rem}
+ .trip-start{flex-direction:column;align-items:stretch;gap:.95rem}
+ .immersive .trip-start .btn.primary-btn{width:100%}
+
+ .immersive .travel-person img,.immersive .travel-avatar{height:clamp(92px,19dvh,190px);max-width:26vw}
+ .trip-nav,.trip-tools>div{gap:.3rem .7rem}
+ .trip-sheet{gap:.7rem}
+ .trip-tool{font-size:.95rem;gap:.42rem}
+}
+@media(max-width:359px){
+ .immersive .world-dialog .course-card,.immersive .world-dialog.travel-card{padding:.94rem 1rem 1.05rem}
+ .immersive .world-dialog .course-actions .primary-btn{flex-grow:1}
+ .immersive .world-dialog :is(.trip-lead,.course-body,.translation,.response-cue,.course-feedback p){font-size:.95rem}
+
+}
+@media(max-height:540px) and (orientation:landscape){
+ .immersive .travel-dock,.immersive .world-dock{width:min(57vw,36rem);bottom:max(.6rem,env(safe-area-inset-bottom));left:auto;right:max(.75rem,env(safe-area-inset-right));transform:none}
+ .immersive .world-dialog,.immersive .world-dock #stage-content{max-height:calc(100dvh - 85px)}
+ .immersive .world-dialog .course-card,.immersive .world-dialog.travel-card{padding:.9rem 1.1rem}
+ .immersive .trip-start{flex-direction:column;align-items:stretch;gap:.75rem}
+ .immersive .travel-land{bottom:0;mask-image:none}
+ .immersive .travel-person,.immersive .travel-avatar{bottom:5%}
+ .immersive .travel-person{left:13%}
+ .immersive .travel-avatar{left:32%}
+ .immersive .travel-person img,.immersive .travel-avatar{height:30dvh}
+ .immersive .travel-avatar.walking.faces-left{transform:translateX(calc(-50% - 10vw)) scaleX(-1)}
+}
+@media(prefers-reduced-motion:reduce){
+ .immersive .travel-avatar,.immersive .world-dialog,.immersive .travel-person{transition:none;animation:none}
+}
+
+/* A single caption and a reply tray stay together when composing. */
+.immersive .world-dialog .trip-reply .response-cue{font:650 1.18rem/1.5 var(--serif);color:var(--pine-ink);margin:.5rem 0}
+.immersive .journey-composer{margin:0}
+.reply-modes{font-size:.89rem;color:var(--warm)}
+.reply-modes summary{cursor:pointer;width:fit-content;line-height:1.4;padding:.48rem 0}
+.immersive .trip-playback,.trip-opts{display:flex;align-items:center;gap:1rem;margin-top:.16rem}
+.trip-playback .text-button{display:inline-flex;align-items:center;gap:.3rem}
+.immersive .world-dialog .reply-bank{padding:.64rem 0 .2rem;gap:.4rem}
+.immersive .world-dialog .reply-word{min-height:42px;border-color:var(--edge);font-size:1.08rem;padding:.25rem .7rem}
+.immersive .world-dialog .reply-built{min-height:50px;border-bottom-color:#b6a289}
+.immersive .world-dialog .reply-built:has(.picked){padding:.3rem .4rem}
+.immersive .world-dialog .reply-word.picked{min-height:37px;padding:.18rem .5rem}
+.immersive .world-dialog .course-ask-tools{display:flex;align-items:center;gap:.75rem}
+.immersive .world-dialog .course-frame{font-size:1.22rem;line-height:2.15}
+.immersive .world-dialog :is(.course-tile,.course-switch button){min-height:40px}
+.immersive .world-dialog .course-slot-words small{font-size:.88rem;margin-right:.28rem}
+.immersive .world-dialog .course-models,.immersive .world-dialog .course-input-row label{font-size:.92rem}
+.immersive .world-dialog .trip-term p{font-size:1rem}
+.immersive .world-dialog label:has(textarea){font-size:1rem}
+.immersive .world-dialog button[hidden]{display:none}
+.immersive :is(.trip-reply,.trip-task) .trip-playback .text-button{font-size:.87rem}
+@media(max-width:480px){
+ .immersive .world-dialog .trip-task .reply-word,.immersive .world-dialog .trip-reply .reply-word{min-height:40px;font-size:1rem;padding:.25rem .62rem}
+ .trip-word .trip-more[open] .text-button{min-height:36px}
+}
+
+.trip-last h1{font:700 1.65rem/1.5 var(--serif)}
+.travel-backdrop:not(.closeup){background-position:53% 85%;filter:brightness(.7) blur(6px)}
+.immersive .travel-field{isolation:isolate}
+.immersive .travel-field:after{z-index:0;background:linear-gradient(transparent 73%,#3019073b);pointer-events:none}
+.immersive .trip-term{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem}
+.immersive .world-dialog .trip-term h2{font-size:clamp(1.15rem,calc((min(100vw,760px) - 160px)/var(--size)),2.35rem)}
+@media(max-height:715px){
+ .immersive .world-dialog,.immersive .world-dock #stage-content{scroll-padding-bottom:75px}
+ .immersive .world-dialog .course-actions,.immersive .world-dialog .reply-controls,.immersive .world-dialog .course-input-row{
+   position:sticky;bottom:0;z-index:1;padding:.38rem 0;margin:.38rem 0 0;background:var(--rice);
+   box-shadow:0 -5px 8px var(--rice)}
+ .immersive .world-dialog .course-card,.immersive .world-dialog.travel-card{padding:.9rem 1.06rem .91rem}
+ .immersive .world-dialog .trip-cue{margin-bottom:.33rem}
+ .immersive .world-dialog .trip-more summary,.immersive .world-dialog .reply-modes summary{padding:.4rem 0;min-height:36px}
+ .immersive .world-dialog :is(.trail-jp,.travel-jp,.course-quote){font-size:1.23rem}
+}
+@media(max-height:715px) and (orientation:portrait){
+ .immersive .world-dialog,.immersive .world-dock #stage-content{max-height:73dvh}
+}
+@media(max-height:540px) and (orientation:landscape){
+ .immersive .world-dialog .trip-term h2{font-size:clamp(1rem,calc((57vw - 138px)/var(--size)),2rem)}
+ .immersive .world-dialog :is(.trip-term,.course-card){padding-block:.44rem}
+ .immersive .world-dialog .course-card{padding-block:.8rem}
+ .immersive .world-dialog .course-actions,.immersive .world-dialog .reply-controls{gap:.26rem .4rem}
+ .immersive .world-dialog .btn.primary-btn{font-size:.94rem;min-height:42px;padding:.5rem .7rem}
+ .immersive .world-dialog .trip-task h2{font-size:1.15rem}
+ .immersive .world-dialog .course-actions .trip-more summary{padding:.35rem 0}
+}
+
+.trip-plan li{grid-template-columns:28px minmax(0,1fr) auto auto;line-height:1.4;min-height:42px}
+.trip-plan li.now{background:#e8efe3;color:#234d3f;border-radius:6px}
+.trip-plan li.now small{color:#234d3f;font-weight:650}
+.trip-plan li>span:first-child{text-align:center}
+.trip-plan li>b{font-size:.95rem;overflow-wrap:anywhere}
+.trip-plan .course-actions{border-top:1px solid #dfd3bc;padding:.55rem 0;position:sticky;bottom:0;background:var(--panel)}
+.trip-plan .course-actions .primary-btn{margin-left:auto;order:1;background:var(--pine);border-color:var(--pine)}
+@media(max-width:360px){
+ .trip-plan li{grid-template-columns:20px minmax(0,1fr) auto auto;gap:.18rem}
+ .trip-plan li>b{font-size:.87rem}
+}

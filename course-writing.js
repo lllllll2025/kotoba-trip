@@ -12,7 +12,7 @@ window.CourseWriting=(()=>{
   }
   function clearResult(w){delete w.checked;delete w.verdict;delete w.confirmed;delete w.tip;}
   function models(ctx){
-    return '<details class="course-models" '+(ctx.step.checked||ctx.step.said?'open':'')+'><summary>对照两种说法</summary>'+
+    return '<details class="course-models" '+(ctx.step.said?'open':'')+'><summary>看参考句</summary>'+
       ctx.seg.models.map((m,i)=>'<div><p lang="ja">'+E(m.jp)+'</p><small lang="ja">'+E(m.kana)+'</small><p>'+E(m.zh)+'</p>'+snd('write-model','听例句',i)+'</div>').join('')+'</details>';
   }
   function readInput(input,ctx){
@@ -32,7 +32,7 @@ window.CourseWriting=(()=>{
     const free=w.mode==='free',parts=frame.split('□');
     const tabs='<div class="course-switch" aria-label="选择造句方式">'+['frame','free'].map((key,i)=>
       '<button type="button" data-action="course-write-mode" data-value="'+key+'" aria-pressed="'+(w.mode===key)+'">'+['按句型写','自由造句'][i]+'</button>').join('')+'</div>';
-    const fields=free?'<label class="course-free">写一句你会对这个角色说的话<textarea data-course-input="free" lang="ja" rows="2" maxlength="240" placeholder="在这里写日语">'+E(w.free)+'</textarea></label>':
+    const fields=free?'<label class="course-free">我的回答<textarea data-course-input="free" name="sentence" lang="ja" rows="2" maxlength="240" placeholder="写一句日语…">'+E(w.free)+'</textarea></label>':
       '<div class="course-frame" lang="ja" aria-label="补全句型">'+parts.map((part,i)=>E(part)+(i<w.fields.length?'<input data-course-input="slot" data-slot="'+i+'" aria-label="句型空格 '+(i+1)+'" lang="ja" maxlength="90" autocomplete="off" value="'+E(w.fields[i])+'" placeholder="第 '+(i+1)+' 空">':'')).join('')+'</div>'+
       '<div class="course-slot-words">'+w.fields.map((_,i)=>{
         const list=suggestions(ctx,i);
@@ -40,24 +40,30 @@ window.CourseWriting=(()=>{
       }).join('')+'</div>';
     let verdict='';
     if(w.checked){
-      const text=w.verdict==='frame'?'固定句型已对上。再和例句对照，核对选词、助词和意思。':
-        w.verdict==='tip'?w.tip:w.verdict==='other'?'你的写法和参考句型不同。可以修改，也可以对照例句核对自己的表达。':(free?'先写一句含假名的日语，再来核对。':'先补全每个空，或者切到自由造句。');
+      const text=w.verdict==='frame'?'句型对上了。读一遍，确认是你想说的意思。':
+        w.verdict==='tip'?w.tip:w.verdict==='other'?'写法和例句不同，请对照一下意思。':(free?'先写一句含假名的日语，再来核对。':'先补全每个空，或者切到自由造句。');
       verdict='<div class="course-verdict" role="status"><strong>'+E(text)+'</strong>'+
         (w.verdict==='other'?'<p lang="ja">本段练习 '+E(frame)+'</p>':'')+'</div>';
     }
     const allow=w.checked&&['frame','other'].includes(w.verdict);
     const ask=s.prompt;
-    const tools='<div class="course-ask-tools">'+snd('write-ask','重听问题')+action('write-slow','0.75×','speed-btn')+
-      action('write-translation',w.translation?'收起提示':'假名和中文','text-button')+
-      action('write-say',w.said?'再说一次':'先开口答','text-button','mic')+'</div>';
+    const tools='<div class="course-ask-tools">'+snd('write-ask','重听')+action('write-slow','慢速','text-button')+
+      action('write-translation',w.translation?'收起提示':'看提示','text-button')+'</div>';
     const help=w.translation?'<p lang="ja" class="course-reading">'+E(ask.kana)+'</p><p class="translation" data-original-zh>'+E(ask.zh)+'</p>':'';
-    const oral=w.said&&!allow?primary('write-spoken','核对过口答，继续测验'):'';
-    const guidance='<p class="course-body">'+E(prompt)+'</p>';
-    const buttons=foot(action('write-check','检查句型',allow||oral?'btn compact':'btn primary-btn'),
-      allow?action('write-record','录下这句话','btn compact','mic'):'',
-      allow?primary('write-save','已核对意思，收入手帖'):oral);
-    return shell('第 '+pad(ctx.n)+' 课 · 自己造句 · '+lesson().speaker,state.blind&&!w.translation?'听一听，试着回答':ask.jp,
-      tools+help+guidance+tabs+fields+verdict+buttons+models(ctx))
+    const other='<details class="trip-more"><summary>换种答法</summary>'+tabs+
+      action('write-say','直接口答','text-button','mic')+'</details>';
+    const edit=action('write-edit',w.said?'改成写一句':'改一改','text-button','pen');
+    if(allow){
+      return shell('我的回答',sentence(ctx),verdict+models(ctx)+
+        foot(edit,action('write-record','录音回听','text-button','mic'),primary('write-save','收入手帖')))
+          .replace('<h2>','<h2 lang="ja">');
+    }
+    if(w.said){
+      return shell('口答完成','再对照一下意思',models(ctx)+foot(edit,primary('write-spoken','继续测验')));
+    }
+    return shell('自己造句 · '+lesson().speaker,state.blind&&!w.translation?'听一听，试着回答':ask.jp,
+      tools+help+'<p class="course-body">'+E(prompt)+'</p>'+fields+verdict+
+      foot(other,primary('write-check','检查句型'))+(w.checked?models(ctx):''))
       .replace('<h2>','<h2 class="course-ask" lang="'+(state.blind&&!w.translation?'zh-CN':'ja')+'">');
   }
   function handle(op,value,ctx){
@@ -82,6 +88,7 @@ window.CourseWriting=(()=>{
       const [i,j]=value.split('-').map(Number),v=suggestions(ctx,i)[j];if(!v||i>=w.fields.length)return;
       w.slot=i;w.fields[i]=v;clearResult(w);ctx.draw();return;
     }
+    if(op==='write-edit'){clearResult(w);w.said=false;ctx.draw();return;}
     if(op==='write-check'){
       const text=sentence(ctx),unit=ctx.seg.unit;
       const complete=w.mode==='free'?CourseModel.jpText(text):w.fields.every(v=>/[\p{L}\p{N}]/u.test(v)&&!/[□＿]/u.test(v));
